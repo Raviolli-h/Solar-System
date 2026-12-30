@@ -5,8 +5,8 @@ local Lighting = game:GetService("Lighting")
 local Debris = game:GetService("Debris")
 
 local questions = require(ServerScriptService.NetworkSurvival.Questions)
-local MIN_PLAYERS = 2
-local INTERMISSION = 15
+local MIN_PLAYERS = 1
+local INTERMISSION = 10
 local FIGHT_SECONDS = 45
 local ANSWER_SECONDS = 10
 local RESULT_SECONDS = 8
@@ -420,7 +420,7 @@ while true do
 	phase = "waiting"
 	participants = {}
 	while #Players:GetPlayers() < MIN_PLAYERS do
-		broadcast("WAITING FOR AT LEAST 2 PLAYERS", nil)
+		broadcast("WAITING FOR A PLAYER", nil)
 		task.wait(1)
 	end
 
@@ -432,7 +432,9 @@ while true do
 	end
 	if #Players:GetPlayers() >= MIN_PLAYERS then
 		phase = "starting"
-		for _, player in ipairs(Players:GetPlayers()) do
+		local startingPlayers = Players:GetPlayers()
+		local soloPractice = #startingPlayers == 1
+		for _, player in ipairs(startingPlayers) do
 			participants[player] = { alive = true, weapons = {} }
 			if player.Character then
 				local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
@@ -442,9 +444,6 @@ while true do
 				end
 			end
 		end
-		broadcast("ENTERING THE ARENA", 3)
-		task.wait(3)
-
 		local selected = selectQuestions()
 		for number = 1, 3 do
 			if aliveCount() == 0 then
@@ -469,7 +468,7 @@ while true do
 				break
 			end
 		end
-		local result = winner and (winner.DisplayName .. " WINS!") or "NO SURVIVORS"
+		local result = winner and (soloPractice and "PRACTICE COMPLETE" or (winner.DisplayName .. " WINS!")) or "NO SURVIVORS"
 		for remaining = RESULT_SECONDS, 1, -1 do
 			broadcast(result, remaining, 3)
 			task.wait(1)
