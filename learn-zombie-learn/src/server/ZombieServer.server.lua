@@ -30,16 +30,20 @@ Lighting.OutdoorAmbient = Color3.fromRGB(130, 130, 150)
 local hero = nil
 local weapons = {}
 local powers = {}
+local medkits = 0
 local phase = "loading"
 local levelNumber = 1
 local level = nil
 local walls = nil
+local maze = nil
 local activeQuestion = nil
 local questionId = 0
 local deck = {}
 local correctAnswers = 0
 local nextAttack = 0
-local nextShockwave = 0
+local readyAt = {}
+local hiddenUntil = 0
+local hiddenParts = {}
 
 local function has(power)
 	return table.find(powers, power) ~= nil
@@ -80,7 +84,7 @@ local function status(message, objective)
 end
 
 local function sendInventory()
-	send("inventory", { weapons = weapons, powers = powers })
+	send("inventory", { weapons = weapons, powers = powers, medkits = medkits })
 end
 
 local function definitionFor(name)
@@ -230,12 +234,79 @@ local function attack()
 	end
 end
 
-local function shockwave()
-	local character, _, root = body()
-	if phase ~= "playing" or not character or not has("shockwave") or os.clock() < nextShockwave then
+local function canUse(power)
+	return phase == "playing" and body() ~= nil and has(power) and os.clock() >= (readyAt[power] or 0)
+end
+
+local function startCooldown(power)
+	readyAt[power] = os.clock() + Config.cooldowns[power]
+	send("cooldown", { id = power, seconds = Config.cooldowns[power] })
+end
+
+local function reveal()
+	hiddenUntil = 0
+	for object, transparency in pairs(hiddenParts) do
+		object.Transparency = transparency
+	end
+	hiddenParts = {}
+end
+
+local function vanish()
+	if not canUse("invisibility") then
 		return
 	end
-	nextShockwave = os.clock() + Config.SHOCKWAVE_COOLDOWN
+	startCooldown("invisibility")
+	local character = body()
+	for _, object in ipairs(character:GetDescendants()) do
+		if (object:IsA("BasePart") or object:IsA("Decal")) and object.Transparency < 1 then
+			hiddenParts[object] = object.Transparency
+			object.Transparency = 0.8
+		end
+	end
+	local ends = os.clock() + Config.INVISIBLE_SECONDS
+	hiddenUntil = ends
+	task.delay(Config.INVISIBLE_SECONDS, function()
+		if hiddenUntil == ends then
+			reveal()
+		end
+	end)
+end
+
+local function teleport()
+	if not canUse("teleport") then
+		return
+	end
+	local character, _, root = body()
+	local look = root.CFrame.LookVector
+	local ahead = root.Position + Vector3.new(look.X, 0, look.Z) * Config.TELEPORT_DISTANCE
+	-- Landing on a street centre keeps the player inside the town and out of walls.
+	local cell = Town.cellAt(maze.size, ahead)
+	if cell == Town.cellAt(maze.size, root.Position) then
+		return
+	end
+	startCooldown("teleport")
+	local destination = Town.center(maze.size, cell, 4)
+	effect(Vector3.new(3, 12, 3), CFrame.new(root.Position), Color3.fromRGB(190, 120, 255), 0.35)
+	character:PivotTo(CFrame.lookAt(destination, destination + Vector3.new(look.X, 0, look.Z)))
+	effect(Vector3.new(3, 12, 3), CFrame.new(destination), Color3.fromRGB(190, 120, 255), 0.35)
+end
+
+local function useMedkit()
+	local _, humanoid = body()
+	if phase ~= "playing" or not humanoid or medkits == 0 or humanoid.Health >= humanoid.MaxHealth then
+		return
+	end
+	medkits = medkits - 1
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + Config.MEDKIT_HEAL)
+	sendInventory()
+end
+
+local function shockwave()
+	if not canUse("shockwave") then
+		return
+	end
+	startCooldown("shockwave")
+	local _, _, root = body()
 	local ring = effect(Vector3.new(4, 4, 4), root.CFrame, Color3.fromRGB(150, 210, 255), 0.45)
 	ring.Shape = Enum.PartType.Ball
 	ring.Transparency = 0.5
@@ -286,6 +357,10 @@ local function setFrozen(frozen)
 end
 
 local function grant(kind)
+	if kind == "medkit" then
+		medkits = medkits + 1
+		return "You got a medkit! Press H to restore " .. Config.MEDKIT_HEAL .. " health."
+	end
 	local rewardKind, reward = Config.pickReward(kind, weapons, powers, math.random)
 	if rewardKind == "weapon" then
 		table.insert(weapons, reward.name)
@@ -326,22 +401,21 @@ local function askQuestion(kind)
 		task.wait(0.1)
 	end
 	current.closed = true
-	if current.choice == question.answer then
+	local result = {
+		correct = current.choice == question.answer,
+		timedOut = current.choice == nil,
+		correctAnswer = question.choices[question.answer],
+		explanation = question.explanation,
+	}
+	if result.correct then
 		correctAnswers = correctAnswers + 1
-		send("answer", { correct = true, message = grant(kind) .. "\n\n" .. progress() })
-		sendInventory()
-		task.wait(2.2)
-	else
-		send("answer", {
-			correct = false,
-			timedOut = current.choice == nil,
-			correctAnswer = question.choices[question.answer],
-			explanation = question.explanation,
-		})
-		local close = os.clock() + Config.REVIEW_SECONDS
-		while not current.continued and os.clock() < close and body() do
-			task.wait(0.1)
-		end
+		result.message = grant(kind) .. "\n" .. progress()
+	end
+	send("answer", result)
+	sendInventory()
+	-- The explanation stays up for as long as the player wants to read it.
+	while not current.continued and body() do
+		task.wait(0.1)
 	end
 	activeQuestion = nil
 	send("questionEnd")
@@ -357,6 +431,12 @@ action.OnServerEvent:Connect(function(player, kind, id, choice)
 		attack()
 	elseif kind == "shockwave" then
 		shockwave()
+	elseif kind == "invisibility" then
+		vanish()
+	elseif kind == "teleport" then
+		teleport()
+	elseif kind == "medkit" then
+		useMedkit()
 	elseif activeQuestion and id == activeQuestion.id then
 		if kind == "continue" and activeQuestion.closed then
 			activeQuestion.continued = true
@@ -417,7 +497,10 @@ local function playLevel()
 	if level then
 		level:Destroy()
 	end
-	local maze = Maze.generate(settings.size, math.random, 18)
+	maze = Maze.generate(settings.size, math.random, 18)
+	reveal()
+	readyAt = {}
+	send("resetCooldowns")
 	local start = 1
 	local goal, startDistance = Maze.farthest(maze, start)
 	level, walls = Town.build(maze)
@@ -440,7 +523,7 @@ local function playLevel()
 	sendInventory()
 	spawnZombies(maze, startDistance)
 	local crates = {}
-	for _, kind in ipairs({ "power", "weapon", "power", "weapon" }) do
+	for _, kind in ipairs({ "power", "weapon", "medkit", "power", "weapon", "medkit" }) do
 		addCrate(maze, crates, kind, start, goal)
 	end
 
@@ -475,7 +558,7 @@ local function playLevel()
 				break
 			end
 		end
-		Zombies.update(maze, currentRoot.Position, damageHero)
+		Zombies.update(maze, currentRoot.Position, damageHero, os.clock() < hiddenUntil)
 		if has("regen") and os.clock() >= nextRegen then
 			nextRegen = os.clock() + 1
 			currentHumanoid.Health = math.min(currentHumanoid.MaxHealth, currentHumanoid.Health + 3)
@@ -509,6 +592,8 @@ end
 local function resetInventory()
 	weapons = {}
 	powers = {}
+	medkits = 0
+	reveal()
 	local character, humanoid = body()
 	if character then
 		humanoid:UnequipTools()
@@ -532,16 +617,14 @@ while true do
 		end
 		Zombies.killAll()
 		local final = levelNumber == #Config.levels
+		-- Every level starts from scratch.
+		resetInventory()
+		sendInventory()
 		for seconds = 6, 1, -1 do
-			status(final and "YOU SAVED THE TOWN!" or "LEVEL CLEARED!", "All the zombies are down. Next in " .. seconds)
+			status(final and "YOU SAVED THE TOWN!" or "LEVEL CLEARED!", "All the zombies are down. Next in " .. seconds .. " - your items reset")
 			task.wait(1)
 		end
-		if final then
-			levelNumber = 1
-			resetInventory()
-		else
-			levelNumber = levelNumber + 1
-		end
+		levelNumber = final and 1 or levelNumber + 1
 	else
 		Zombies.freeze()
 		local previous = hero and hero.Character

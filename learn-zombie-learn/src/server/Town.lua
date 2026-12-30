@@ -188,11 +188,26 @@ function Town.goal(level, position, kind)
 	beam.Transparency = 0.45
 end
 
--- A question crate: orange gives a weapon, purple gives a superpower.
+local CRATES = {
+	weapon = { color = rgb(255, 150, 50), text = "? WEAPON" },
+	power = { color = rgb(170, 90, 255), text = "? POWER" },
+	medkit = { color = rgb(255, 80, 80), text = "? MEDKIT" },
+}
+
+-- A question crate: orange gives a weapon, purple a superpower, white with a red cross a medkit.
 function Town.crate(level, position, kind)
-	local color = kind == "weapon" and rgb(255, 150, 50) or rgb(170, 90, 255)
-	local crate = decoration(level, "QuestionCrate", Vector3.new(3.5, 3.5, 3.5), CFrame.new(position + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, math.pi / 4, 0), color, Enum.Material.Neon)
-	crate.Transparency = 0.15
+	local style = CRATES[kind]
+	local medkit = kind == "medkit"
+	local crate = decoration(level, "QuestionCrate", Vector3.new(3.5, 3.5, 3.5), CFrame.new(position + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, math.pi / 4, 0),
+		medkit and rgb(245, 245, 245) or style.color, medkit and Enum.Material.SmoothPlastic or Enum.Material.Neon)
+	crate.Transparency = medkit and 0 or 0.15
+	if medkit then
+		for _, side in ipairs({ CFrame.identity, CFrame.Angles(0, math.pi / 2, 0) }) do
+			-- Each bar pokes through two opposite faces.
+			decoration(crate, "Cross", Vector3.new(0.7, 2.4, 3.7), crate.CFrame * side, style.color, Enum.Material.Neon)
+			decoration(crate, "Cross", Vector3.new(2.4, 0.7, 3.7), crate.CFrame * side, style.color, Enum.Material.Neon)
+		end
+	end
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(110, 34)
 	billboard.StudsOffset = Vector3.new(0, 4, 0)
@@ -202,9 +217,9 @@ function Town.crate(level, position, kind)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.GothamBlack
 	text.TextSize = 15
-	text.TextColor3 = color
+	text.TextColor3 = style.color
 	text.TextStrokeTransparency = 0
-	text.Text = kind == "weapon" and "? WEAPON" or "? POWER"
+	text.Text = style.text
 	text.Parent = billboard
 	return crate
 end

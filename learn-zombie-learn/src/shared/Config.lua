@@ -26,6 +26,9 @@ Config.powers = {
 	{ id = "frost", name = "Frost Touch", info = "Hits slow zombies" },
 	{ id = "shockwave", name = "Shockwave", info = "Press E to blast nearby zombies" },
 	{ id = "vitality", name = "Vitality", info = "+75 maximum health" },
+	{ id = "dash", name = "Dash", info = "Press R to burst forward" },
+	{ id = "invisibility", name = "Invisibility", info = "Press F to vanish from zombies for 5 seconds" },
+	{ id = "teleport", name = "Teleport", info = "Press T to jump up to two streets ahead, through walls" },
 }
 
 Config.levels = {
@@ -43,8 +46,10 @@ Config.zombies = {
 }
 
 Config.ANSWER_SECONDS = 16
-Config.REVIEW_SECONDS = 10
-Config.SHOCKWAVE_COOLDOWN = 8
+Config.cooldowns = { shockwave = 8, dash = 3, invisibility = 15, teleport = 10 }
+Config.INVISIBLE_SECONDS = 5
+Config.TELEPORT_DISTANCE = 45
+Config.MEDKIT_HEAL = 60
 -- Correct answers needed in a level before its trophy or button unlocks.
 Config.CORRECT_TO_PASS = 3
 

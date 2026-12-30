@@ -74,7 +74,7 @@ healthText.TextXAlignment = Enum.TextXAlignment.Center
 healthText.TextStrokeTransparency = 0.4
 healthText.ZIndex = 2
 
-local inventoryText = label(gui, UDim2.new(1, -24, 0, 34), UDim2.new(0, 12, 1, -100), gold, 13)
+local inventoryText = label(gui, UDim2.new(1, -24, 0, 34), UDim2.new(0, 12, 1, -142), gold, 13)
 inventoryText.TextXAlignment = Enum.TextXAlignment.Center
 inventoryText.TextYAlignment = Enum.TextYAlignment.Bottom
 inventoryText.TextStrokeTransparency = 0.2
@@ -99,20 +99,35 @@ end
 slotButtons[0].Text = "0\nFISTS"
 local attackButton = hotButton(20, Color3.fromRGB(150, 60, 60))
 attackButton.Text = "Q\nATTACK"
-local shockButton = hotButton(21, Color3.fromRGB(60, 100, 170))
-shockButton.Text = "E\nSHOCK"
-shockButton.Visible = false
 
-local card = panel("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.new(1, -32, 0, 310), ZIndex = 5 }, gui)
-make("UISizeConstraint", { MaxSize = Vector2.new(560, 310) }, card)
+local abilityBar = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -66), Size = UDim2.new(1, -16, 0, 40), BackgroundTransparency = 1 }, gui)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, abilityBar)
+
+local abilities = {
+	{ id = "shockwave", key = Enum.KeyCode.E, name = "SHOCK" },
+	{ id = "dash", key = Enum.KeyCode.R, name = "DASH" },
+	{ id = "invisibility", key = Enum.KeyCode.F, name = "INVISIBLE" },
+	{ id = "teleport", key = Enum.KeyCode.T, name = "TELEPORT" },
+	{ id = "medkit", key = Enum.KeyCode.H, name = "MEDKIT" },
+}
+for order, ability in ipairs(abilities) do
+	local button = panel("TextButton", { LayoutOrder = order, Visible = false, Size = UDim2.new(1 / 5, -4, 1, 0), BackgroundColor3 = Color3.fromRGB(60, 100, 170), TextColor3 = white, TextSize = 11, Font = Enum.Font.GothamBold }, abilityBar)
+	make("UISizeConstraint", { MaxSize = Vector2.new(96, 40) }, button)
+	ability.button = button
+	ability.label = ability.key.Name .. "\n" .. ability.name
+	ability.readyAt = 0
+end
+
+local card = panel("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -32, 0, 340), ZIndex = 5 }, gui)
+make("UISizeConstraint", { MaxSize = Vector2.new(560, 340) }, card)
 make("UIStroke", { Color = green, Thickness = 2 }, card)
 local kicker = label(card, UDim2.new(1, -150, 0, 20), UDim2.fromOffset(18, 12), green, 13)
 local countdown = label(card, UDim2.fromOffset(130, 20), UDim2.new(1, -148, 0, 12), gold, 13)
 countdown.TextXAlignment = Enum.TextXAlignment.Right
 local questionText = label(card, UDim2.new(1, -36, 0, 62), UDim2.fromOffset(18, 38), white, 18)
-local detail = label(card, UDim2.new(1, -36, 0, 135), UDim2.fromOffset(18, 106), muted, 16)
+local detail = label(card, UDim2.new(1, -36, 0, 180), UDim2.fromOffset(18, 100), muted, 14)
 detail.TextYAlignment = Enum.TextYAlignment.Top
-local continueButton = panel("TextButton", { Position = UDim2.fromOffset(18, 250), Size = UDim2.new(1, -36, 0, 44), BackgroundColor3 = darkGreen, Text = "CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
+local continueButton = panel("TextButton", { Position = UDim2.fromOffset(18, 286), Size = UDim2.new(1, -36, 0, 40), BackgroundColor3 = darkGreen, Text = "PRESS ANY KEY OR CLICK TO CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
 local choiceButtons = {}
 for index = 1, 3 do
 	choiceButtons[index] = panel("TextButton", { Position = UDim2.fromOffset(18, 106 + (index - 1) * 62), Size = UDim2.new(1, -36, 0, 52), BackgroundColor3 = buttonColor, TextColor3 = white, TextSize = 14, TextWrapped = true, Font = Enum.Font.GothamMedium }, card)
@@ -143,12 +158,15 @@ for index, button in ipairs(choiceButtons) do
 		end
 	end)
 end
-continueButton.Activated:Connect(function()
-	if currentQuestion then
-		playerAction:FireServer("continue", currentQuestion)
-		card.Visible = false
-	end
-end)
+
+-- Set while an answer is on screen. Any key, click or tap dismisses it.
+local reviewingSince = nil
+local dismissInputs = {
+	[Enum.UserInputType.Keyboard] = true,
+	[Enum.UserInputType.MouseButton1] = true,
+	[Enum.UserInputType.Touch] = true,
+	[Enum.UserInputType.Gamepad1] = true,
+}
 
 local activeSwings = {}
 local function findShoulder(character, side)
@@ -210,12 +228,36 @@ local function attack()
 	playerAction:FireServer("attack")
 end
 
-local nextShock = 0
-local hasShockwave = false
-local function shockwave()
-	if hasShockwave and not card.Visible and os.clock() >= nextShock then
-		nextShock = os.clock() + Config.SHOCKWAVE_COOLDOWN + 0.05
-		playerAction:FireServer("shockwave")
+-- The client owns its character's movement, so dashing happens here. Walls still stop it.
+local function dash(ability)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not humanoid or humanoid.Health <= 0 or root.Anchored then
+		return
+	end
+	ability.readyAt = os.clock() + Config.cooldowns.dash
+	local direction = humanoid.MoveDirection.Magnitude > 0.1 and humanoid.MoveDirection or root.CFrame.LookVector
+	direction = Vector3.new(direction.X, 0, direction.Z).Unit
+	local ends = os.clock() + 0.2
+	local connection
+	connection = RunService.PreSimulation:Connect(function()
+		if os.clock() >= ends or not root.Parent or root.Anchored then
+			connection:Disconnect()
+			return
+		end
+		root.AssemblyLinearVelocity = direction * 100 + Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+	end)
+end
+
+local function useAbility(ability)
+	if not ability.button.Visible or card.Visible or os.clock() < ability.readyAt then
+		return
+	end
+	if ability.id == "dash" then
+		dash(ability)
+	else
+		playerAction:FireServer(ability.id)
 	end
 end
 
@@ -253,24 +295,40 @@ for slot = 0, #Config.weapons do
 	end)
 end
 attackButton.Activated:Connect(attack)
-shockButton.Activated:Connect(shockwave)
+for _, ability in ipairs(abilities) do
+	ability.button.Activated:Connect(function()
+		useAbility(ability)
+	end)
+end
 
 local numberKeys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine }
 UserInputService.InputBegan:Connect(function(input, processed)
+	if reviewingSince then
+		-- The short delay stops a click made while answering from skipping the explanation.
+		if dismissInputs[input.UserInputType] and os.clock() - reviewingSince > 0.5 then
+			reviewingSince = nil
+			card.Visible = false
+			playerAction:FireServer("continue", currentQuestion)
+		end
+		return
+	end
 	if processed or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	-- Clicking the world attacks, with or without a weapon.
 	if input.KeyCode == Enum.KeyCode.Q or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		attack()
-	elseif input.KeyCode == Enum.KeyCode.E then
-		shockwave()
 	elseif input.KeyCode == Enum.KeyCode.Zero then
 		equip(0)
 	else
 		local slot = table.find(numberKeys, input.KeyCode)
 		if slot then
 			equip(slot)
+		end
+		for _, ability in ipairs(abilities) do
+			if input.KeyCode == ability.key then
+				useAbility(ability)
+			end
 		end
 	end
 end)
@@ -331,6 +389,10 @@ RunService.RenderStepped:Connect(function()
 		end
 		slotButtons[slot].BackgroundColor3 = held and darkGreen or buttonColor
 	end
+	for _, ability in ipairs(abilities) do
+		local wait = math.ceil(ability.readyAt - os.clock())
+		ability.button.Text = wait > 0 and (ability.name .. "\n" .. wait .. "s") or ability.label
+	end
 	if card.Visible and countdown.Visible then
 		countdown.Text = string.format("TIME LEFT: %02d", math.max(0, math.ceil(countdownEnd - os.clock())))
 	end
@@ -376,6 +438,14 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 				table.insert(names, "★ " .. power.name)
 			end
 		end
+		for _, ability in ipairs(abilities) do
+			if ability.id == "medkit" then
+				ability.button.Visible = data.medkits > 0
+				ability.label = "H\nMEDKIT x" .. data.medkits
+			else
+				ability.button.Visible = table.find(data.powers, ability.id) ~= nil
+			end
+		end
 		if #names > 0 then
 			inventoryText.Text = "MY POWERS:  " .. table.concat(names, "   ")
 		elseif #data.weapons > 0 then
@@ -384,13 +454,21 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 			inventoryText.Text = "INVENTORY: answer correctly to get weapons and powers"
 		end
 		doubleJumpOwned = table.find(data.powers, "doubleJump") ~= nil
-		hasShockwave = table.find(data.powers, "shockwave") ~= nil
-		shockButton.Visible = hasShockwave
+	elseif kind == "cooldown" or kind == "resetCooldowns" then
+		for _, ability in ipairs(abilities) do
+			if kind == "resetCooldowns" then
+				ability.readyAt = 0
+			elseif ability.id == data.id then
+				ability.readyAt = os.clock() + data.seconds
+			end
+		end
 	elseif kind == "question" then
+		reviewingSince = nil
 		currentQuestion = data.id
 		answered = false
 		countdownEnd = os.clock() + data.seconds
-		kicker.Text = data.reward == "weapon" and "ANSWER TO WIN A WEAPON" or "ANSWER TO WIN A SUPERPOWER"
+		local prize = data.reward == "power" and "SUPERPOWER" or string.upper(data.reward)
+		kicker.Text = "ANSWER TO WIN A " .. prize
 		countdown.Visible = true
 		questionText.Text = data.question
 		detail.Visible = false
@@ -405,16 +483,17 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		setChoices(false)
 		countdown.Visible = false
 		detail.Visible = true
+		detail.Text = "Correct answer: " .. data.correctAnswer .. "\nWhy: " .. data.explanation
 		if data.correct then
 			kicker.Text = "CORRECT!"
-			detail.Text = data.message
+			detail.Text = detail.Text .. "\n\n" .. data.message
 		else
 			kicker.Text = data.timedOut and "TIME'S UP" or "YOU GOT IT WRONG"
-			questionText.Text = "Correct answer: " .. data.correctAnswer
-			detail.Text = "Why: " .. data.explanation
-			continueButton.Visible = true
 		end
+		continueButton.Visible = true
+		reviewingSince = os.clock()
 	elseif kind == "questionEnd" then
+		reviewingSince = nil
 		currentQuestion = nil
 		card.Visible = false
 	elseif kind == "hurt" then

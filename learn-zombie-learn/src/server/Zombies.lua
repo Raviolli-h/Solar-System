@@ -144,7 +144,12 @@ function Zombies.freeze()
 end
 
 -- Moves every zombie one AI step. damagePlayer(amount) is called for each bite.
-function Zombies.update(maze, playerPosition, damagePlayer)
+function Zombies.update(maze, playerPosition, damagePlayer, playerHidden)
+	-- Zombies lose track of an invisible player and stand still.
+	if playerHidden then
+		Zombies.freeze()
+		return
+	end
 	local playerCell = Town.cellAt(maze.size, playerPosition)
 	local distance, nextStep = Maze.field(maze, playerCell)
 	local now = os.clock()
