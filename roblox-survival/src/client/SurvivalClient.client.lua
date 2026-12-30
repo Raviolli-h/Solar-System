@@ -87,7 +87,10 @@ local card = make("Frame", {
 make("UISizeConstraint", { MaxSize = Vector2.new(560, 315) }, card)
 round(card, 12)
 make("UIStroke", { Color = Color3.fromRGB(84, 175, 193), Thickness = 2 }, card)
-local kicker = label(card, "CHALLENGE 1 / 3", UDim2.new(1, -36, 0, 22), UDim2.fromOffset(18, 12), cyan, 12)
+local kicker = label(card, "QUESTION 1 / 3", UDim2.new(1, -145, 0, 22), UDim2.fromOffset(18, 12), cyan, 12)
+local questionTimer = label(card, "", UDim2.fromOffset(120, 22), UDim2.new(1, -138, 0, 12), gold, 12)
+questionTimer.Name = "QuestionCountdown"
+questionTimer.TextXAlignment = Enum.TextXAlignment.Right
 local questionText = label(card, "", UDim2.new(1, -36, 0, 58), UDim2.fromOffset(18, 37), white, 19)
 local feedback = label(card, "", UDim2.new(1, -36, 0, 25), UDim2.fromOffset(18, 276), gold, 12)
 local buttons = {}
@@ -150,6 +153,9 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 	if kind == "status" then
 		status.Text = data.message
 		timer.Text = data.seconds and string.format("%02d", data.seconds) or ""
+		if data.phase == "quiz" and currentQuestion then
+			questionTimer.Text = string.format("TIME LEFT: %02d", data.seconds)
+		end
 		if data.phase == "waiting" then
 			title.Text = "NETWORK SURVIVAL  •  LOBBY"
 		else
@@ -159,7 +165,8 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		currentQuestion = data.id
 		submitted = false
 		card.Visible = true
-		kicker.Text = string.format("NETWORK CHALLENGE  %d / 3", data.number)
+		kicker.Text = string.format("QUESTION %d / 3", data.number)
+		questionTimer.Text = string.format("TIME LEFT: %02d", data.seconds)
 		questionText.Text = data.question
 		feedback.Text = "ANSWER CORRECTLY TO EARN A WEAPON"
 		for index, button in ipairs(buttons) do

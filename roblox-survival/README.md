@@ -1,18 +1,18 @@
 # Network Survival
 
-A Roblox Studio free-for-all that also supports solo practice. When at least one player is present, a 10-second countdown starts. Everyone begins with fists and can jump. Three networking questions appear: at the start and after each of two 45-second fighting periods. Each player has 10 seconds to answer; a correct answer grants a weapon. Incorrect or missed answers grant nothing.
+A Roblox Studio free-for-all that also supports solo practice. When at least one player is present, a 10-second countdown starts. Everyone begins with fists and can jump. Three networking questions appear: at the start and after each of two 45-second fighting periods. Each question has a visible 8-second countdown; a correct answer grants a weapon. Incorrect or missed answers grant nothing.
 
 Players respawn and keep earned weapons until all three questions are complete. In multiplayer, sudden death then begins: eliminated players spectate, and the last surviving participant wins. A solo round ends as practice after the third question. Players who join during a match wait in the lobby for the next one.
 
 ## Open in Roblox Studio
 
-Open `NetworkSurvival-Solo.rbxl` in Roblox Studio and click **Play** to try solo practice. For multiplayer, select **Server & Clients** with at least two clients in the **Test** tab, then start the test. Publish the experience when ready. The older `NetworkSurvival.rbxl` is the previous version and still requires two players.
+Open `NetworkSurvival-Timed.rbxl` in Roblox Studio and click **Play** to try solo practice. For multiplayer, select **Server & Clients** with at least two clients in the **Test** tab, then start the test. Publish the experience when ready. The older place files are previous versions.
 
 The server creates the arena, lobby, remotes, and tools at runtime. The included place is not a published Roblox experience.
 
 ## Editing the source
 
-To rebuild the included place after editing the scripts, install [Rojo](https://rojo.space/) and run `rojo build default.project.json -o NetworkSurvival-Solo.rbxl` from this folder. Alternatively, use the Rojo Studio plugin to sync the project, or set it up manually:
+To rebuild the included place after editing the scripts, install [Rojo](https://rojo.space/) and run `rojo build default.project.json -o NetworkSurvival-Timed.rbxl` from this folder. Alternatively, use the Rojo Studio plugin to sync the project, or set it up manually:
 
 1. Create a new **Baseplate** experience in Roblox Studio.
 2. In Explorer, create a **Folder** named `NetworkSurvival` inside `ServerScriptService`.
