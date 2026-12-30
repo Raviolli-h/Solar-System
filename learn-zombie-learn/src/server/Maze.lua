@@ -88,14 +88,14 @@ function Maze.field(maze, target)
 	return distance, nextStep
 end
 
--- A random cell not in excluded, at least two steps from avoid when possible.
-function Maze.randomCell(maze, avoid, excluded, random)
+-- A random cell not in excluded, at least minDistance (default 2) steps from avoid when possible.
+function Maze.randomCell(maze, avoid, excluded, random, minDistance)
 	local distance = Maze.field(maze, avoid)
 	local far, any = {}, {}
 	for index = 1, maze.size * maze.size do
 		if not excluded[index] and index ~= avoid then
 			table.insert(any, index)
-			if distance[index] >= 2 then
+			if distance[index] >= (minDistance or 2) then
 				table.insert(far, index)
 			end
 		end

@@ -94,7 +94,7 @@ local function hotButton(order, color)
 end
 
 local slotButtons = {}
-for slot = 0, #Config.weapons do
+for slot = 0, Config.MAX_WEAPONS do
 	slotButtons[slot] = hotButton(slot)
 	slotButtons[slot].Visible = slot == 0
 end
@@ -291,7 +291,7 @@ local function equip(slot)
 	end
 end
 
-for slot = 0, #Config.weapons do
+for slot = 0, Config.MAX_WEAPONS do
 	slotButtons[slot].Activated:Connect(function()
 		equip(slot)
 	end)
@@ -303,7 +303,7 @@ for _, ability in ipairs(abilities) do
 	end)
 end
 
-local numberKeys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine }
+local numberKeys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
 UserInputService.InputBegan:Connect(function(input, processed)
 	if reviewingSince then
 		-- The short delay stops a click made while answering from skipping the explanation.
@@ -382,7 +382,7 @@ RunService.RenderStepped:Connect(function()
 		healthText.Text = string.format("HEALTH %d / %d", math.ceil(humanoid.Health), math.ceil(humanoid.MaxHealth))
 	end
 	local tool = character and character:FindFirstChildOfClass("Tool")
-	for slot = 0, #Config.weapons do
+	for slot = 0, Config.MAX_WEAPONS do
 		local held
 		if slot == 0 then
 			held = tool == nil
@@ -429,7 +429,7 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		zombieCount.Text = "ZOMBIES: " .. data.zombies
 	elseif kind == "inventory" then
 		heldWeapons = data.weapons
-		for slot = 1, #Config.weapons do
+		for slot = 1, Config.MAX_WEAPONS do
 			local name = data.weapons[slot]
 			slotButtons[slot].Visible = name ~= nil
 			slotButtons[slot].Text = name and (slot .. "\n" .. string.upper(name)) or ""
@@ -449,7 +449,7 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 			end
 		end
 		if #names > 0 then
-			inventoryText.Text = "MY POWERS:  " .. table.concat(names, "   ")
+			inventoryText.Text = "MY POWER:  " .. table.concat(names, "   ")
 		elseif #data.weapons > 0 then
 			inventoryText.Text = "MY WEAPONS"
 		else

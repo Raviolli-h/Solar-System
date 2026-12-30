@@ -12,7 +12,7 @@ Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish
 | --- | --- |
 | Move and jump | Standard Roblox controls |
 | Attack | **Q**, left click, or the Attack button |
-| Hold a weapon | **1** to **9** (**0** for fists) |
+| Hold a weapon | **1** to **3** (**0** for fists) |
 | Use a medkit | **H** |
 | Shockwave (once unlocked) | **E** |
 | Dash (once unlocked) | **R** |
@@ -23,15 +23,15 @@ Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish
 
 Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower, and **white with a red cross** for a medkit, which restores 60 health when you press **H**. Zombies freeze while you answer. You have 16 seconds. Whether you are right, wrong or too slow, the correct answer and why stay on screen until you press a key or click.
 
-You need **3 correct answers** in a level to unlock its trophy or button. There are always exactly four crates in the maze: one medkit and three weapon or power crates. A used crate disappears and one of the same kind appears at a random spot. Questions are drawn at random from 100, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
+You need several correct answers in a level to unlock its trophy or button: **3** on level 1, then **4, 5, 6 and 7**. There are always exactly four crates in the maze: one medkit and three weapon or power crates. A used crate disappears and one of the same kind appears at a random spot. Questions are drawn at random from 100, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
 
-A new weapon goes straight into your hand, and your weapons and powers are listed at the bottom of the screen. Clearing a level removes all weapons, powers and medkits, so each level starts from scratch. After being defeated you keep them, and the current level restarts with a new maze.
+A new weapon goes straight into your hand, and your weapons and power are listed at the bottom of the screen. You can carry **three weapons** and **one power**: a fourth weapon replaces your oldest one, and a new power replaces your current one. Clearing a level removes all weapons, powers and medkits, so each level starts from scratch. After being defeated you keep them, and the current level restarts with a new maze.
 
 **Weapons:** Baseball Bat, Sword, Battle Axe, Spear, War Hammer, Katana, Scythe, Laser Saber, Blaster.
 
 **Powers:** Double Jump, Super Speed, Super Jump, Shield, Regeneration, Super Strength, Frost Touch, Shockwave, Vitality, Dash, Invisibility (5 seconds), Teleport (up to two streets ahead, through walls).
 
-**Zombies:** walkers, fast runners (level 2+) and tough brutes (level 3+).
+**Zombies:** walkers, fast runners (level 2+) and tough brutes (level 3+). Fallen zombies are replaced on random streets away from you, so their numbers stay steady. Each level gives them more health, speed and damage.
 
 ## Editing
 

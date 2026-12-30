@@ -67,10 +67,11 @@ end
 
 local function progress()
 	local goal = string.lower(Config.levels[levelNumber].goal)
-	if correctAnswers >= Config.CORRECT_TO_PASS then
+	local needed = Config.levels[levelNumber].correct
+	if correctAnswers >= needed then
 		return "The " .. goal .. " is unlocked! Explore the streets to find it"
 	end
-	return string.format("Correct answers: %d/%d to unlock the %s. Find question crates!", correctAnswers, Config.CORRECT_TO_PASS, goal)
+	return string.format("Correct answers: %d/%d to unlock the %s. Find question crates!", correctAnswers, needed, goal)
 end
 
 local function status(message, objective)
@@ -122,6 +123,17 @@ local function giveTools()
 		if not backpack:FindFirstChild(name) and not character:FindFirstChild(name) then
 			Weapons.create(definitionFor(name), slot).Parent = backpack
 		end
+	end
+end
+
+local function removeTools()
+	local character, humanoid = body()
+	if character then
+		humanoid:UnequipTools()
+	end
+	local backpack = hero and hero:FindFirstChildOfClass("Backpack")
+	if backpack then
+		backpack:ClearAllChildren()
 	end
 end
 
@@ -363,14 +375,23 @@ local function grant(kind)
 	end
 	local rewardKind, reward = Config.pickReward(kind, weapons, powers, math.random)
 	if rewardKind == "weapon" then
-		table.insert(weapons, reward.name)
+		local oldest = Config.addLimited(weapons, reward.name, Config.MAX_WEAPONS)
+		if oldest then
+			-- Slot numbers have shifted, so rebuild every tool.
+			removeTools()
+		end
 		giveTools()
 		equip(reward.name)
-		return reward.name .. " is in your hand! Press Q or click to attack. Press " .. #weapons .. " to switch back to it."
+		local swapped = oldest and (" It replaced your " .. oldest .. ".") or ""
+		return reward.name .. " is in your hand!" .. swapped .. " Press Q or click to attack."
 	elseif rewardKind == "power" then
-		table.insert(powers, reward.id)
+		local previous = Config.addLimited(powers, reward.id, Config.MAX_POWERS)
+		if previous == "invisibility" then
+			reveal()
+		end
 		applyPowers()
-		return reward.name .. " is now active! " .. reward.info .. "."
+		local swapped = previous and " It replaced your last power." or ""
+		return reward.name .. " is now active! " .. reward.info .. "." .. swapped
 	end
 	local _, humanoid = body()
 	if humanoid then
@@ -448,20 +469,52 @@ action.OnServerEvent:Connect(function(player, kind, id, choice)
 	end
 end)
 
-local function spawnZombies(maze, startDistance)
-	-- Keep the streets next to the start clear.
-	local cells = {}
-	for index = 1, maze.size * maze.size do
-		if startDistance[index] >= 3 then
-			table.insert(cells, index)
+local nextSpawn = 0
+
+local ZOMBIE_GROUPS = {
+	{ kind = "walker", name = "Zombie", count = "walkers" },
+	{ kind = "runner", name = "Runner", count = "runners" },
+	{ kind = "brute", name = "Brute", count = "brutes" },
+}
+
+-- Spawns on a random street well away from the player's cell.
+local function spawnZombie(group, playerCell)
+	local cell = Maze.randomCell(maze, playerCell, {}, math.random, 3)
+	local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+	local zombie = Zombies.spawn(level, group.name, Config.zombieStats(group.kind, levelNumber), Town.center(maze.size, cell) + offset)
+	zombie.kind = group.kind
+end
+
+local function missingZombies()
+	local alive = {}
+	for zombie in pairs(Zombies.all()) do
+		alive[zombie.kind] = (alive[zombie.kind] or 0) + 1
+	end
+	local missing = {}
+	for _, group in ipairs(ZOMBIE_GROUPS) do
+		if (alive[group.kind] or 0) < Config.levels[levelNumber][group.count] then
+			table.insert(missing, group)
 		end
 	end
-	local settings = Config.levels[levelNumber]
-	for _, group in ipairs({ { "walker", "Zombie", settings.walkers }, { "runner", "Runner", settings.runners }, { "brute", "Brute", settings.brutes } }) do
-		for _ = 1, group[3] do
-			local cell = cells[math.random(#cells)]
-			local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
-			Zombies.spawn(level, group[2], Config.zombies[group[1]], Town.center(maze.size, cell) + offset)
+	return missing
+end
+
+-- Replaces fallen zombies one at a time so their numbers stay steady.
+local function respawnZombies(playerCell)
+	if os.clock() < nextSpawn then
+		return
+	end
+	local missing = missingZombies()
+	if #missing > 0 then
+		nextSpawn = os.clock() + Config.RESPAWN_SECONDS
+		spawnZombie(missing[math.random(#missing)], playerCell)
+	end
+end
+
+local function spawnZombies(start)
+	for _, group in ipairs(ZOMBIE_GROUPS) do
+		for _ = 1, Config.levels[levelNumber][group.count] do
+			spawnZombie(group, start)
 		end
 	end
 end
@@ -503,7 +556,7 @@ local function playLevel()
 	readyAt = {}
 	send("resetCooldowns")
 	local start = 1
-	local goal, startDistance = Maze.hiddenGoal(maze, start, math.random)
+	local goal = Maze.hiddenGoal(maze, start, math.random)
 	level, walls = Town.build(maze)
 	local goalPosition = Town.center(settings.size, goal)
 	Town.goal(level, goalPosition, settings.goal)
@@ -522,7 +575,7 @@ local function playLevel()
 		equip(weapons[#weapons])
 	end
 	sendInventory()
-	spawnZombies(maze, startDistance)
+	spawnZombies(start)
 	local crates = {}
 	-- One medkit and three weapon or power crates; a used crate is replaced by the same kind.
 	for _, kind in ipairs({ "weapon", "power", math.random(2) == 1 and "weapon" or "power", "medkit" }) do
@@ -546,7 +599,7 @@ local function playLevel()
 		local position = currentRoot.Position
 		local toGoal = position - goalPosition
 		local atGoal = Vector3.new(toGoal.X, 0, toGoal.Z).Magnitude < 6
-		if atGoal and correctAnswers >= Config.CORRECT_TO_PASS then
+		if atGoal and correctAnswers >= settings.correct then
 			return true
 		end
 		for index, crate in ipairs(crates) do
@@ -560,6 +613,7 @@ local function playLevel()
 				break
 			end
 		end
+		respawnZombies(Town.cellAt(maze.size, currentRoot.Position))
 		Zombies.update(maze, currentRoot.Position, damageHero, os.clock() < hiddenUntil)
 		if has("regen") and os.clock() >= nextRegen then
 			nextRegen = os.clock() + 1
@@ -596,14 +650,7 @@ local function resetInventory()
 	powers = {}
 	medkits = 0
 	reveal()
-	local character, humanoid = body()
-	if character then
-		humanoid:UnequipTools()
-	end
-	local backpack = hero and hero:FindFirstChildOfClass("Backpack")
-	if backpack then
-		backpack:ClearAllChildren()
-	end
+	removeTools()
 end
 
 while true do

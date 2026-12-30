@@ -59,4 +59,18 @@ for _ = 1, 200 do
 	assert(cell and cell ~= 1 and not excluded[cell], "Bad crate cell")
 end
 
-print("Maze, reward, weapon and question checks passed")
+-- Weapons and powers are limited, with the oldest making way for the newest.
+local carried = {}
+assert(Config.addLimited(carried, "a", 3) == nil and Config.addLimited(carried, "b", 3) == nil and Config.addLimited(carried, "c", 3) == nil)
+assert(Config.addLimited(carried, "d", 3) == "a" and table.concat(carried) == "bcd", "Oldest item should be replaced")
+
+-- Each level asks for more answers and has tougher zombies than the one before.
+for number = 2, #Config.levels do
+	assert(Config.levels[number].correct > Config.levels[number - 1].correct, "Level " .. number .. " needs more answers")
+	for kind in pairs(Config.zombies) do
+		local now, before = Config.zombieStats(kind, number), Config.zombieStats(kind, number - 1)
+		assert(now.health > before.health and now.speed > before.speed and now.damage > before.damage, kind .. " must get tougher")
+	end
+end
+
+print("Maze, reward, weapon, level and question checks passed")

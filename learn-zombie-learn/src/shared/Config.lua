@@ -31,12 +31,14 @@ Config.powers = {
 	{ id = "teleport", name = "Teleport", info = "Press T to jump up to two streets ahead, through walls" },
 }
 
+-- correct is the number of right answers needed to unlock the trophy or button.
+-- toughness, haste and power multiply every zombie's health, speed and damage.
 Config.levels = {
-	{ name = "Maple Street", size = 7, walkers = 6, runners = 0, brutes = 0, goal = "Trophy" },
-	{ name = "Market Row", size = 8, walkers = 8, runners = 3, brutes = 0, goal = "Button" },
-	{ name = "Graveyard Lane", size = 9, walkers = 10, runners = 4, brutes = 2, goal = "Trophy" },
-	{ name = "Harbour District", size = 10, walkers = 13, runners = 6, brutes = 3, goal = "Button" },
-	{ name = "Downtown", size = 11, walkers = 16, runners = 8, brutes = 5, goal = "Trophy" },
+	{ name = "Maple Street", size = 7, walkers = 6, runners = 0, brutes = 0, goal = "Trophy", correct = 3, toughness = 1, haste = 1, power = 1 },
+	{ name = "Market Row", size = 8, walkers = 8, runners = 3, brutes = 0, goal = "Button", correct = 4, toughness = 1.25, haste = 1.04, power = 1.2 },
+	{ name = "Graveyard Lane", size = 9, walkers = 10, runners = 4, brutes = 2, goal = "Trophy", correct = 5, toughness = 1.5, haste = 1.08, power = 1.4 },
+	{ name = "Harbour District", size = 10, walkers = 13, runners = 6, brutes = 3, goal = "Button", correct = 6, toughness = 1.8, haste = 1.11, power = 1.65 },
+	{ name = "Downtown", size = 11, walkers = 16, runners = 8, brutes = 5, goal = "Trophy", correct = 7, toughness = 2.2, haste = 1.14, power = 1.9 },
 }
 
 Config.zombies = {
@@ -50,8 +52,32 @@ Config.cooldowns = { shockwave = 8, dash = 3, invisibility = 15, teleport = 10 }
 Config.INVISIBLE_SECONDS = 5
 Config.TELEPORT_DISTANCE = 45
 Config.MEDKIT_HEAL = 60
--- Correct answers needed in a level before its trophy or button unlocks.
-Config.CORRECT_TO_PASS = 3
+-- Time between replacements while zombies are below the level's numbers.
+Config.RESPAWN_SECONDS = 2
+Config.MAX_WEAPONS = 3
+Config.MAX_POWERS = 1
+
+-- Adds item, dropping the oldest entries beyond limit. Returns the last one dropped.
+function Config.addLimited(list, item, limit)
+	table.insert(list, item)
+	local dropped = nil
+	while #list > limit do
+		dropped = table.remove(list, 1)
+	end
+	return dropped
+end
+
+function Config.zombieStats(kind, levelNumber)
+	local base = Config.zombies[kind]
+	local settings = Config.levels[levelNumber]
+	return {
+		health = math.floor(base.health * settings.toughness + 0.5),
+		speed = base.speed * settings.haste,
+		damage = math.floor(base.damage * settings.power + 0.5),
+		scale = base.scale,
+		color = base.color,
+	}
+end
 
 function Config.shuffle(list, random)
 	for i = #list, 2, -1 do
