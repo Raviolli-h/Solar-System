@@ -42,7 +42,7 @@ Config.zombies = {
 	brute = { health = 180, speed = 6.5, damage = 18, scale = 1.4, color = { 78, 104, 116 } },
 }
 
-Config.ANSWER_SECONDS = 8
+Config.ANSWER_SECONDS = 16
 Config.REVIEW_SECONDS = 10
 Config.SHOCKWAVE_COOLDOWN = 8
 

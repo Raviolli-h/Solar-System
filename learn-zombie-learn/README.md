@@ -17,7 +17,7 @@ Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish
 
 ## Questions and rewards
 
-Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower. Zombies freeze while you answer. You have 8 seconds; a wrong or missed answer shows the correct one and why.
+Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower. Zombies freeze while you answer. You have 16 seconds; a wrong or missed answer shows the correct one and why.
 
 You keep your weapons and powers between levels and after being defeated. Defeat restarts the current level with a new maze.
 
