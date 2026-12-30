@@ -74,9 +74,11 @@ healthText.TextXAlignment = Enum.TextXAlignment.Center
 healthText.TextStrokeTransparency = 0.4
 healthText.ZIndex = 2
 
-local powerList = label(gui, UDim2.fromOffset(200, 220), UDim2.fromOffset(12, 110), gold, 13)
-powerList.TextYAlignment = Enum.TextYAlignment.Top
-powerList.TextStrokeTransparency = 0.3
+local inventoryText = label(gui, UDim2.new(1, -24, 0, 34), UDim2.new(0, 12, 1, -100), gold, 13)
+inventoryText.TextXAlignment = Enum.TextXAlignment.Center
+inventoryText.TextYAlignment = Enum.TextYAlignment.Bottom
+inventoryText.TextStrokeTransparency = 0.2
+inventoryText.Text = "INVENTORY: answer correctly to get weapons and powers"
 
 local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = red, BackgroundTransparency = 1, BorderSizePixel = 0 }, gui)
 
@@ -374,7 +376,13 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 				table.insert(names, "★ " .. power.name)
 			end
 		end
-		powerList.Text = table.concat(names, "\n")
+		if #names > 0 then
+			inventoryText.Text = "MY POWERS:  " .. table.concat(names, "   ")
+		elseif #data.weapons > 0 then
+			inventoryText.Text = "MY WEAPONS"
+		else
+			inventoryText.Text = "INVENTORY: answer correctly to get weapons and powers"
+		end
 		doubleJumpOwned = table.find(data.powers, "doubleJump") ~= nil
 		hasShockwave = table.find(data.powers, "shockwave") ~= nil
 		shockButton.Visible = hasShockwave

@@ -19,7 +19,7 @@ Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish
 
 Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower. Zombies freeze while you answer. You have 16 seconds; a wrong or missed answer shows the correct one and why.
 
-You keep your weapons and powers between levels and after being defeated. Defeat restarts the current level with a new maze.
+A new weapon goes straight into your hand, and your weapons and powers are listed at the bottom of the screen. You keep your weapons and powers between levels and after being defeated. Defeat restarts the current level with a new maze.
 
 **Weapons:** Baseball Bat, Sword, Battle Axe, Spear, War Hammer, Katana, Scythe, Laser Saber, Blaster.
 

@@ -112,6 +112,15 @@ local function giveTools()
 	end
 end
 
+local function equip(name)
+	local _, humanoid = body()
+	local backpack = hero and hero:FindFirstChildOfClass("Backpack")
+	local tool = backpack and backpack:FindFirstChild(name)
+	if humanoid and tool then
+		humanoid:EquipTool(tool)
+	end
+end
+
 local function blocked(from, to)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -275,11 +284,12 @@ local function grant(kind)
 	if rewardKind == "weapon" then
 		table.insert(weapons, reward.name)
 		giveTools()
-		return reward.name .. " added! Press " .. #weapons .. " to hold it."
+		equip(reward.name)
+		return reward.name .. " is in your hand! Press Q or click to attack. Press " .. #weapons .. " to switch back to it."
 	elseif rewardKind == "power" then
 		table.insert(powers, reward.id)
 		applyPowers()
-		return reward.name .. " unlocked! " .. reward.info .. "."
+		return reward.name .. " is now active! " .. reward.info .. "."
 	end
 	local _, humanoid = body()
 	if humanoid then
@@ -422,6 +432,9 @@ local function playLevel()
 	applyPowers()
 	humanoid.Health = humanoid.MaxHealth
 	giveTools()
+	if #weapons > 0 then
+		equip(weapons[#weapons])
+	end
 	sendInventory()
 	spawnZombies(maze, startDistance)
 	local crates = placeCrates(maze, start, goal)
