@@ -118,9 +118,71 @@ local participants = {}
 local activeQuestion = nil
 local questionId = 0
 local lastAttack = {}
+local practiceMode = false
+local dummy = nil
+local dummyGeneration = 0
+local PRACTICE_PLAYER_POSITION = Vector3.new(0, ARENA_Y + 6, 8)
+local DUMMY_POSITION = Vector3.new(0, ARENA_Y + 5, -2)
 
 local function isHere(player)
 	return player.Parent == Players
+end
+
+local function dummyAlive()
+	if not dummy then
+		return false
+	end
+	local humanoid = dummy:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
+local function removeDummy()
+	dummyGeneration = dummyGeneration + 1
+	if dummy then
+		dummy:Destroy()
+		dummy = nil
+	end
+end
+
+local function spawnDummy()
+	removeDummy()
+	local generation = dummyGeneration
+	local ok, model = pcall(function()
+		local description = Instance.new("HumanoidDescription")
+		local orange = Color3.fromRGB(255, 150, 66)
+		description.HeadColor = orange
+		description.TorsoColor = orange
+		description.LeftArmColor = orange
+		description.RightArmColor = orange
+		description.LeftLegColor = orange
+		description.RightLegColor = orange
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	end)
+	if not ok then
+		warn("Could not create the practice dummy: " .. tostring(model))
+		return
+	end
+	if generation ~= dummyGeneration then
+		model:Destroy()
+		return
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	model.Name = "Practice Dummy"
+	humanoid.DisplayName = "Practice Dummy"
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+	humanoid.HealthDisplayDistance = 100
+	root.Anchored = true
+	model:PivotTo(CFrame.lookAt(DUMMY_POSITION, Vector3.new(PRACTICE_PLAYER_POSITION.X, DUMMY_POSITION.Y, PRACTICE_PLAYER_POSITION.Z)))
+	model.Parent = world
+	dummy = model
+	humanoid.Died:Connect(function()
+		task.delay(3, function()
+			if generation == dummyGeneration and (phase == "quiz" or phase == "fight") then
+				spawnDummy()
+			end
+		end)
+	end)
 end
 
 local function aliveCount()
@@ -138,12 +200,15 @@ local function broadcast(message, seconds, questionNumber)
 		message = message,
 		seconds = seconds,
 		questionNumber = questionNumber or 0,
-		alive = aliveCount(),
+		alive = aliveCount() + (dummyAlive() and 1 or 0),
 		phase = phase,
 	})
 end
 
 local function arenaPosition(player)
+	if practiceMode then
+		return PRACTICE_PLAYER_POSITION
+	end
 	local index = 0
 	for _, other in ipairs(Players:GetPlayers()) do
 		if participants[other] then
@@ -172,15 +237,18 @@ end
 local function createTool(definition, slot)
 	local tool = Instance.new("Tool")
 	tool.Name = definition.name
-	tool.ToolTip = "Equip and click or tap to attack"
+	tool.ToolTip = "Press Q, click or tap to attack"
 	tool.CanBeDropped = false
 	tool.RequiresHandle = definition ~= fists
 	tool:SetAttribute("SurvivalTool", true)
 	tool:SetAttribute("WeaponSlot", slot)
+	tool:SetAttribute("Cooldown", definition.cooldown)
 	if definition ~= fists then
 		local handle = Instance.new("Part")
 		handle.Name = "Handle"
 		handle.Size = Vector3.new(0.45, definition.range == 12 and 5 or 3.5, 0.55)
+		-- Hold the weapon near its bottom end so it sticks out of the hand.
+		tool.Grip = CFrame.new(0, 0.5 - handle.Size.Y / 2, 0)
 		handle.Color = definition.color
 		handle.Material = Enum.Material.Neon
 		handle.CanCollide = false
@@ -219,7 +287,11 @@ local function placeCharacter(player, character)
 	local state = participants[player]
 	local playing = state and state.alive and phase ~= "waiting" and phase ~= "results"
 	local position = playing and arenaPosition(player) or LOBBY_POSITION + Vector3.new(0, 5, 0)
-	character:PivotTo(CFrame.new(position))
+	if playing and practiceMode then
+		character:PivotTo(CFrame.lookAt(position, Vector3.new(DUMMY_POSITION.X, position.Y, DUMMY_POSITION.Z)))
+	else
+		character:PivotTo(CFrame.new(position))
+	end
 	if playing then
 		if player:WaitForChild("Backpack", 10) and player.Character == character then
 			giveLoadout(player)
@@ -262,7 +334,30 @@ for _, player in ipairs(Players:GetPlayers()) do
 	setupPlayer(player)
 end
 
-local function attack(player, isPunch)
+local function showDamage(model, amount)
+	local head = model:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(100, 40)
+	billboard.StudsOffset = Vector3.new(math.random(-10, 10) / 10, 3, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Adornee = head
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBlack
+	text.TextSize = 30
+	text.TextColor3 = Color3.fromRGB(255, 92, 92)
+	text.TextStrokeTransparency = 0
+	text.Text = "-" .. amount
+	text.Parent = billboard
+	billboard.Parent = head
+	Debris:AddItem(billboard, 0.8)
+end
+
+local function attack(player)
 	local state = participants[player]
 	local character = player.Character
 	if not state or not state.alive or not character or (phase ~= "quiz" and phase ~= "fight" and phase ~= "sudden") then
@@ -274,18 +369,13 @@ local function attack(player, isPunch)
 		return
 	end
 	local definition = fists
-	if not isPunch then
-		local tool = character:FindFirstChildOfClass("Tool")
-		if not tool or not tool:GetAttribute("SurvivalTool") then
-			return
-		end
-		if tool.Name ~= fists.name then
-			definition = nil
-			for _, weapon in ipairs(state.weapons) do
-				if weapon.name == tool.Name then
-					definition = weapon
-					break
-				end
+	local tool = character:FindFirstChildOfClass("Tool")
+	if tool and tool:GetAttribute("SurvivalTool") and tool.Name ~= fists.name then
+		definition = nil
+		for _, weapon in ipairs(state.weapons) do
+			if weapon.name == tool.Name then
+				definition = weapon
+				break
 			end
 		end
 	end
@@ -299,12 +389,21 @@ local function attack(player, isPunch)
 	lastAttack[player] = now
 	event:FireAllClients("swing", player)
 
-	local closest, closestDistance = nil, definition.range
+	local targets = {}
 	for target, targetState in pairs(participants) do
-		local targetCharacter = target.Character
-		local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
-		local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
-		if target ~= player and isHere(target) and targetState.alive and targetRoot and targetHumanoid and targetHumanoid.Health > 0 then
+		if target ~= player and isHere(target) and targetState.alive and target.Character then
+			table.insert(targets, target.Character)
+		end
+	end
+	if dummy then
+		table.insert(targets, dummy)
+	end
+
+	local closest, closestDistance = nil, definition.range
+	for _, targetCharacter in ipairs(targets) do
+		local targetRoot = targetCharacter:FindFirstChild("HumanoidRootPart")
+		local targetHumanoid = targetCharacter:FindFirstChildOfClass("Humanoid")
+		if targetRoot and targetHumanoid and targetHumanoid.Health > 0 then
 			local offset = targetRoot.Position - root.Position
 			local distance = offset.Magnitude
 			if distance > 0 and distance <= closestDistance and root.CFrame.LookVector:Dot(offset.Unit) > 0.15 then
@@ -321,6 +420,7 @@ local function attack(player, isPunch)
 	end
 	if closest then
 		closest:TakeDamage(definition.damage)
+		showDamage(closest.Parent, definition.damage)
 		local flash = Instance.new("Highlight")
 		flash.FillColor = Color3.fromRGB(255, 230, 160)
 		flash.FillTransparency = 0.25
@@ -331,8 +431,8 @@ local function attack(player, isPunch)
 end
 
 action.OnServerEvent:Connect(function(player, kind, id, choice)
-	if kind == "attack" or kind == "punch" then
-		attack(player, kind == "punch")
+	if kind == "attack" then
+		attack(player)
 		return
 	end
 	if kind ~= "answer" or not activeQuestion or id ~= activeQuestion.id then
@@ -449,6 +549,7 @@ while true do
 		phase = "starting"
 		local startingPlayers = Players:GetPlayers()
 		local soloPractice = #startingPlayers == 1
+		practiceMode = soloPractice
 		for _, player in ipairs(startingPlayers) do
 			participants[player] = { alive = true, weapons = {} }
 			if player.Character then
@@ -458,6 +559,9 @@ while true do
 					task.spawn(placeCharacter, player, player.Character)
 				end
 			end
+		end
+		if soloPractice then
+			spawnDummy()
 		end
 		local selected = selectQuestions()
 		for number = 1, 3 do
@@ -471,8 +575,11 @@ while true do
 		end
 
 		phase = "sudden"
-		while aliveCount() > 1 do
-			broadcast("SUDDEN DEATH - LAST PLAYER WINS", nil, 3)
+		if soloPractice and aliveCount() > 0 and not dummyAlive() then
+			spawnDummy()
+		end
+		while aliveCount() > 1 or (aliveCount() == 1 and dummyAlive()) do
+			broadcast(soloPractice and "FINAL FIGHT - KNOCK OUT THE DUMMY" or "SUDDEN DEATH - LAST PLAYER WINS", nil, 3)
 			task.wait(0.25)
 		end
 		phase = "results"
@@ -483,7 +590,9 @@ while true do
 				break
 			end
 		end
-		local result = winner and (soloPractice and "PRACTICE COMPLETE" or (winner.DisplayName .. " WINS!")) or "NO SURVIVORS"
+		local result = winner and (soloPractice and "YOU WIN!" or (winner.DisplayName .. " WINS!")) or "NO SURVIVORS"
+		removeDummy()
+		practiceMode = false
 		for remaining = RESULT_SECONDS, 1, -1 do
 			broadcast(result, remaining, 3)
 			task.wait(1)

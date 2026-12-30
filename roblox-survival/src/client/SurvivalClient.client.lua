@@ -130,7 +130,7 @@ local punchButton = make("TextButton", {
 	Size = UDim2.new(0.2, -4, 1, 0),
 	BackgroundColor3 = Color3.fromRGB(28, 90, 106),
 	BorderSizePixel = 0,
-	Text = "Q\nPUNCH",
+	Text = "Q\nATTACK",
 	TextColor3 = white,
 	TextSize = 12,
 	Font = Enum.Font.GothamBold,
@@ -247,21 +247,24 @@ for index, button in ipairs(buttons) do
 end
 
 local activeSwings = {}
-local function playSwing(attacker)
-	local character = attacker and attacker.Character
-	local torso = character and (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
-	local shoulder = torso and (torso:FindFirstChild("RightShoulder") or torso:FindFirstChild("Right Shoulder"))
-	if not shoulder or not shoulder:IsA("Motor6D") then
+local function playSwing(character)
+	-- R15 keeps the shoulder joint in the arm, R6 in the torso; newer avatars use AnimationConstraint.
+	local shoulder = character and (character:FindFirstChild("RightShoulder", true) or character:FindFirstChild("Right Shoulder", true))
+	if not shoulder or not (shoulder:IsA("Motor6D") or shoulder:IsA("AnimationConstraint")) then
 		return
 	end
+	local isR6 = shoulder.Name == "Right Shoulder"
+	local tool = character:FindFirstChildOfClass("Tool")
+	local swingingWeapon = tool ~= nil and tool.Name ~= "Fists"
 	if activeSwings[shoulder] then
 		activeSwings[shoulder]:Disconnect()
 	end
+	local duration = swingingWeapon and 0.4 or 0.3
 	local started = os.clock()
 	local connection
 	connection = RunService.PreSimulation:Connect(function()
-		local elapsed = os.clock() - started
-		if elapsed >= 0.3 or not shoulder.Parent then
+		local progress = (os.clock() - started) / duration
+		if progress >= 1 or not shoulder.Parent then
 			connection:Disconnect()
 			activeSwings[shoulder] = nil
 			if shoulder.Parent then
@@ -269,9 +272,29 @@ local function playSwing(attacker)
 			end
 			return
 		end
-		shoulder.Transform = CFrame.Angles(-math.sin(elapsed / 0.3 * math.pi) * math.rad(80), 0, 0)
+		-- Weapons chop from overhead downwards; punches jab straight forward and back.
+		local angle = math.rad(swingingWeapon and (175 - 145 * progress) or (100 * math.sin(progress * math.pi)))
+		shoulder.Transform = isR6 and CFrame.Angles(0, 0, angle) or CFrame.Angles(angle, 0, 0)
 	end)
 	activeSwings[shoulder] = connection
+end
+
+local lastSwing = -math.huge
+local function attack()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local tool = character:FindFirstChildOfClass("Tool")
+	-- Slightly longer than the server cooldown so network jitter does not drop hits.
+	local cooldown = (tool and tool:GetAttribute("Cooldown") or 0.6) + 0.05
+	if os.clock() - lastSwing < cooldown then
+		return
+	end
+	lastSwing = os.clock()
+	playSwing(character)
+	playerAction:FireServer("attack")
 end
 
 gameEvent.OnClientEvent:Connect(function(kind, data)
@@ -346,7 +369,9 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "eliminated" then
 		notify("ELIMINATED — YOU WILL RETURN NEXT MATCH")
 	elseif kind == "swing" then
-		playSwing(data)
+		if data ~= player then
+			playSwing(data.Character)
+		end
 	end
 end)
 
@@ -356,9 +381,7 @@ local function connectTool(tool)
 		return
 	end
 	connectedTools[tool] = true
-	tool.Activated:Connect(function()
-		playerAction:FireServer("attack")
-	end)
+	tool.Activated:Connect(attack)
 end
 
 local function findSlot(slot)
@@ -405,16 +428,14 @@ for slot = 0, 3 do
 		equipSlot(slot)
 	end)
 end
-punchButton.Activated:Connect(function()
-	playerAction:FireServer("punch")
-end)
+punchButton.Activated:Connect(attack)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.Q then
-		playerAction:FireServer("punch")
+		attack()
 	elseif input.KeyCode == Enum.KeyCode.One then
 		equipSlot(1)
 	elseif input.KeyCode == Enum.KeyCode.Two then

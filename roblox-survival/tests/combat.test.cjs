@@ -4,7 +4,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/server/SurvivalServer.server.lua"), "utf8");
-const start = source.indexOf("local function attack(player, isPunch)");
+const start = source.indexOf("local function attack(player)");
 const router = source.indexOf("action.OnServerEvent:Connect", start);
 const end = source.indexOf("\nPlayers.PlayerRemoving:Connect", router);
 if (start < 0 || router < 0 || end < 0) {
