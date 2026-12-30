@@ -45,6 +45,27 @@ Config.zombies = {
 Config.ANSWER_SECONDS = 16
 Config.REVIEW_SECONDS = 10
 Config.SHOCKWAVE_COOLDOWN = 8
+-- Correct answers needed in a level before its trophy or button unlocks.
+Config.CORRECT_TO_PASS = 3
+
+function Config.shuffle(list, random)
+	for i = #list, 2, -1 do
+		local j = random(i)
+		list[i], list[j] = list[j], list[i]
+	end
+	return list
+end
+
+-- Copy of a question with its choices in a random order.
+function Config.shuffleChoices(question, random)
+	local choices = Config.shuffle(table.clone(question.choices), random)
+	return {
+		question = question.question,
+		choices = choices,
+		answer = table.find(choices, question.choices[question.answer]),
+		explanation = question.explanation,
+	}
+end
 
 -- Picks a new weapon or power. Falls back to the other kind, then to a full heal.
 function Config.pickReward(kind, ownedWeapons, ownedPowers, random)

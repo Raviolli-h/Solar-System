@@ -88,6 +88,22 @@ function Maze.field(maze, target)
 	return distance, nextStep
 end
 
+-- A random cell not in excluded, at least two steps from avoid when possible.
+function Maze.randomCell(maze, avoid, excluded, random)
+	local distance = Maze.field(maze, avoid)
+	local far, any = {}, {}
+	for index = 1, maze.size * maze.size do
+		if not excluded[index] and index ~= avoid then
+			table.insert(any, index)
+			if distance[index] >= 2 then
+				table.insert(far, index)
+			end
+		end
+	end
+	local pool = #far > 0 and far or any
+	return #pool > 0 and pool[random(#pool)] or nil
+end
+
 function Maze.farthest(maze, from)
 	local distance = Maze.field(maze, from)
 	local best = from

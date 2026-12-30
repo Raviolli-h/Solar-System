@@ -40,9 +40,23 @@ for _, weapon in ipairs(Config.weapons) do
 	assert(weapon.damage > Config.fists.damage, weapon.name .. " must beat fists")
 end
 
+assert(#questions == 100, "Expected 100 questions, got " .. #questions)
+local seen = {}
 for index, question in ipairs(questions) do
 	assert(#question.choices == 3 and question.choices[question.answer], "Bad answer for question " .. index)
 	assert(#question.explanation > 0, "Missing explanation for question " .. index)
+	assert(not seen[question.question], "Duplicate question " .. index)
+	seen[question.question] = true
+	local shuffled = Config.shuffleChoices(question, random)
+	assert(shuffled.choices[shuffled.answer] == question.choices[question.answer], "Shuffle lost the answer " .. index)
+end
+
+-- Replacement crates avoid the player's cell and occupied cells.
+local maze = Maze.generate(4, random, 18)
+local excluded = { [2] = true, [16] = true }
+for _ = 1, 200 do
+	local cell = Maze.randomCell(maze, 1, excluded, random)
+	assert(cell and cell ~= 1 and not excluded[cell], "Bad crate cell")
 end
 
 print("Maze, reward, weapon and question checks passed")

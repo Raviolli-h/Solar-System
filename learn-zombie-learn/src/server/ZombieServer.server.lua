@@ -37,6 +37,7 @@ local walls = nil
 local activeQuestion = nil
 local questionId = 0
 local deck = {}
+local correctAnswers = 0
 local nextAttack = 0
 local nextShockwave = 0
 
@@ -60,12 +61,20 @@ local function send(kind, data)
 	end
 end
 
+local function progress()
+	local goal = string.lower(Config.levels[levelNumber].goal)
+	if correctAnswers >= Config.CORRECT_TO_PASS then
+		return "The " .. goal .. " is unlocked! Follow the gold light"
+	end
+	return string.format("Correct answers: %d/%d to unlock the %s. Find question crates!", correctAnswers, Config.CORRECT_TO_PASS, goal)
+end
+
 local function status(message, objective)
 	send("status", {
 		level = levelNumber,
 		name = Config.levels[levelNumber].name,
 		message = message,
-		objective = objective or ("Follow the gold light to the " .. string.lower(Config.levels[levelNumber].goal)),
+		objective = objective or progress(),
 		zombies = Zombies.count(),
 	})
 end
@@ -258,14 +267,11 @@ local function damageHero(amount)
 end
 
 local function drawQuestion()
+	-- No question repeats until every one has been asked.
 	if #deck == 0 then
-		deck = table.clone(questions)
-		for i = #deck, 2, -1 do
-			local j = math.random(i)
-			deck[i], deck[j] = deck[j], deck[i]
-		end
+		deck = Config.shuffle(table.clone(questions), math.random)
 	end
-	return table.remove(deck)
+	return Config.shuffleChoices(table.remove(deck), math.random)
 end
 
 -- The world pauses while the player reads and answers.
@@ -321,7 +327,8 @@ local function askQuestion(kind)
 	end
 	current.closed = true
 	if current.choice == question.answer then
-		send("answer", { correct = true, message = grant(kind) })
+		correctAnswers = correctAnswers + 1
+		send("answer", { correct = true, message = grant(kind) .. "\n\n" .. progress() })
 		sendInventory()
 		task.wait(2.2)
 	else
@@ -379,22 +386,16 @@ local function spawnZombies(maze, startDistance)
 	end
 end
 
-local function placeCrates(maze, start, goal)
-	local cells = {}
-	for index = 1, maze.size * maze.size do
-		if index ~= start and index ~= goal then
-			table.insert(cells, index)
-		end
+local function addCrate(maze, crates, kind, avoid, goal)
+	local excluded = { [goal] = true }
+	for _, crate in ipairs(crates) do
+		excluded[crate.cell] = true
 	end
-	local crates = {}
-	for _, kind in ipairs({ "power", "weapon", "power", "weapon" }) do
-		if #cells == 0 then
-			break
-		end
-		local position = Town.center(maze.size, table.remove(cells, math.random(#cells)))
-		table.insert(crates, { kind = kind, position = position, part = Town.crate(level, position, kind) })
+	local cell = Maze.randomCell(maze, avoid, excluded, math.random)
+	if cell then
+		local position = Town.center(maze.size, cell)
+		table.insert(crates, { kind = kind, cell = cell, position = position, part = Town.crate(level, position, kind) })
 	end
-	return crates
 end
 
 local function waitForBody()
@@ -411,6 +412,7 @@ end
 local function playLevel()
 	local settings = Config.levels[levelNumber]
 	phase = "loading"
+	correctAnswers = 0
 	Zombies.killAll()
 	if level then
 		level:Destroy()
@@ -437,7 +439,10 @@ local function playLevel()
 	end
 	sendInventory()
 	spawnZombies(maze, startDistance)
-	local crates = placeCrates(maze, start, goal)
+	local crates = {}
+	for _, kind in ipairs({ "power", "weapon", "power", "weapon" }) do
+		addCrate(maze, crates, kind, start, goal)
+	end
 
 	for seconds = 4, 1, -1 do
 		status("Get ready... " .. seconds)
@@ -455,7 +460,8 @@ local function playLevel()
 		end
 		local position = currentRoot.Position
 		local toGoal = position - goalPosition
-		if Vector3.new(toGoal.X, 0, toGoal.Z).Magnitude < 6 then
+		local atGoal = Vector3.new(toGoal.X, 0, toGoal.Z).Magnitude < 6
+		if atGoal and correctAnswers >= Config.CORRECT_TO_PASS then
 			return true
 		end
 		for index, crate in ipairs(crates) do
@@ -464,6 +470,8 @@ local function playLevel()
 				table.remove(crates, index)
 				crate.part:Destroy()
 				askQuestion(crate.kind)
+				-- Right or wrong, another crate appears so questions never run out.
+				addCrate(maze, crates, crate.kind, Town.cellAt(maze.size, position), goal)
 				break
 			end
 		end
@@ -472,7 +480,7 @@ local function playLevel()
 			nextRegen = os.clock() + 1
 			currentHumanoid.Health = math.min(currentHumanoid.MaxHealth, currentHumanoid.Health + 3)
 		end
-		status("Survive!")
+		status(atGoal and "LOCKED! Answer more questions" or "Survive!")
 	end
 end
 
