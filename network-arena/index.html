@@ -10,7 +10,7 @@
     <main class="game">
       <header class="topbar">
         <div class="brand"><span>⚡</span> NETWORK ARENA</div>
-        <div class="round-info"><span id="roundLabel">ROUND 1</span><b id="matchTimer">00:00</b></div>
+        <div class="round-info"><span id="roundLabel">ROUND 1</span><b id="matchTimer">01:30</b></div>
       </header>
 
       <section class="arena-shell">
@@ -21,8 +21,8 @@
             <div class="weapon-row">WEAPON <strong id="p1Weapon">FISTS</strong></div>
           </div>
           <div class="quiz-countdown">
-            <span>NETWORK CHALLENGE</span>
-            <b id="challengeTimer">10</b>
+            <span>NEXT NETWORK CHALLENGE</span>
+            <b id="challengeTimer">00:30</b>
           </div>
           <div class="fighter-hud player-two">
             <div class="fighter-name">MAGENTA <span>P2</span></div>
@@ -37,6 +37,7 @@
           <div id="quizModal" class="quiz-modal" hidden>
             <div class="quiz-card">
               <p id="quizKicker" class="quiz-kicker">NETWORK CHALLENGE</p>
+              <div class="answer-timer">ANSWER TIME <b id="quizCountdown">10</b></div>
               <h2 id="quizQuestion"></h2>
               <div id="quizChoices" class="quiz-choices"></div>
               <div class="quiz-controls">
@@ -49,7 +50,7 @@
             <div class="start-card">
               <p>LOCAL PVP // NETWORK TRAINING</p>
               <h1>NETWORK<br>ARENA</h1>
-              <p class="subtitle">Fight for control. Every 10 seconds, answer a networking question to earn or lose a weapon.</p>
+              <p class="subtitle">Fight for control. Three networking challenges arrive at 30-second intervals: earn or lose weapons without slowing the round.</p>
               <button id="startButton" type="button">START BATTLE <span>→</span></button>
             </div>
           </div>

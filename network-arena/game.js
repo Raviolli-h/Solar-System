@@ -12,6 +12,7 @@
   const quizModal = document.querySelector("#quizModal");
   const quizQuestion = document.querySelector("#quizQuestion");
   const quizChoices = document.querySelector("#quizChoices");
+  const quizCountdown = document.querySelector("#quizCountdown");
   const startModal = document.querySelector("#startModal");
   const startButton = document.querySelector("#startButton");
 
@@ -62,6 +63,10 @@
   let challengeElapsed = 0;
   let matchElapsed = 0;
   let round = 1;
+  let quizRemaining = 10;
+  const matchDuration = 90;
+  const questionMarks = [30, 60, 90];
+  let questionIndex = 0;
   let announcementTimeout;
   let knockoutCount = 0;
 
@@ -199,6 +204,10 @@
         p1.weapon = "fists";
         p2.weapon = "fists";
         challengeElapsed = 0;
+        matchElapsed = 0;
+        questionIndex = 0;
+        challengeTimerEl.textContent = "00:30";
+        matchTimerEl.textContent = "01:30";
         running = true;
         updateHud();
       }, 2500);
@@ -206,9 +215,20 @@
     }
   }
 
+  function endTimedMatch() {
+    running = false;
+    const winner = p1.health === p2.health ? null : p1.health > p2.health ? p1 : p2;
+    if (winner) showAnnouncement(`PLAYER ${winner.id} WINS THE MATCH`, 5000);
+    else showAnnouncement("MATCH DRAW", 5000);
+  }
+
   function openQuiz() {
     if (!running || quizActive) return;
     quizActive = true;
+    questionIndex++;
+    quizRemaining = 10;
+    challengeElapsed = 0;
+    quizCountdown.textContent = "10";
     const [question, choices, answer] = questions[Math.floor(Math.random() * questions.length)];
     quizQuestion.textContent = question;
     quizChoices.replaceChildren();
@@ -218,20 +238,35 @@
       button.type = "button";
       button.className = "quiz-choice";
       button.textContent = `${index + 1}. ${choice}`;
+      button.addEventListener("click", () => {
+        quizAnswerHandler?.finishAnswer(1, index);
+      });
       quizChoices.append(button);
     });
 
     quizModal.hidden = false;
-    let answered = false;
+    const answered = { 1: false, 2: false };
+    let closing = false;
+
+    const closeQuiz = () => {
+      if (closing) return;
+      closing = true;
+      setTimeout(() => {
+        quizModal.hidden = true;
+        quizActive = false;
+        challengeElapsed = 0;
+        quizAnswerHandler = null;
+        if (matchElapsed >= matchDuration) endTimedMatch();
+      }, 900);
+    };
+
     const finishAnswer = (player, choiceIndex) => {
-      if (!answered) answered = true;
-      else return;
+      if (closing || answered[player]) return;
+      answered[player] = true;
       const buttons = [...quizChoices.querySelectorAll(".quiz-choice")];
-      buttons.forEach((button, index) => {
-        button.disabled = true;
-        if (index === answer) button.classList.add("correct");
-        if (index === choiceIndex && choiceIndex !== answer) button.classList.add("incorrect");
-      });
+      if (choiceIndex === answer) buttons[choiceIndex].classList.add("correct");
+      else buttons[choiceIndex].classList.add("incorrect");
+      if (choiceIndex !== answer) buttons[answer].classList.add("correct");
 
       const correct = choiceIndex === answer;
       const fighter = player === 1 ? p1 : p2;
@@ -244,15 +279,10 @@
         showAnnouncement(`P${player} WRONG // WEAPON LOST`, 1400);
       }
       updateHud();
-      setTimeout(() => {
-        quizModal.hidden = true;
-        quizActive = false;
-        challengeElapsed = 0;
-      }, 1500);
+      if (answered[1] && answered[2]) closeQuiz();
     };
 
-    quizModal.onkeydown = null;
-    quizAnswerHandler = { finishAnswer };
+    quizAnswerHandler = { finishAnswer, closeQuiz, answered };
   }
 
   let quizAnswerHandler = null;
@@ -356,14 +386,35 @@
     const dt = Math.min((timestamp - lastTime) / 1000 || 0, 0.033);
     lastTime = timestamp;
 
-    if (running && !quizActive) {
+    if (running && quizActive) {
+      quizRemaining -= dt;
+      quizCountdown.textContent = quizRemaining > 0 ? String(Math.ceil(quizRemaining)).padStart(2, "0") : "00";
+      if (quizRemaining <= 0 && quizAnswerHandler) {
+        for (const player of [1, 2]) {
+          if (!quizAnswerHandler.answered[player]) {
+            const fighter = player === 1 ? p1 : p2;
+            fighter.weapon = "fists";
+            showAnnouncement(`P${player} TIMEOUT // WEAPON LOST`, 1400);
+          }
+        }
+        updateHud();
+        quizAnswerHandler.closeQuiz();
+      }
+      matchTimerEl.textContent = formatTime(matchElapsed);
+    } else if (running && !quizActive) {
       matchElapsed += dt;
       challengeElapsed += dt;
-      matchTimerEl.textContent = formatTime(matchElapsed);
+      const remainingMatch = Math.max(0, matchDuration - matchElapsed);
+      matchTimerEl.textContent = formatTime(remainingMatch);
 
-      const untilChallenge = Math.max(0, 10 - challengeElapsed);
-      challengeTimerEl.textContent = untilChallenge < 1 ? "!" : String(Math.ceil(untilChallenge)).padStart(2, "0");
-      if (challengeElapsed >= 10) openQuiz();
+      const nextQuestionAt = questionMarks[questionIndex];
+      if (nextQuestionAt !== undefined) {
+        const untilChallenge = Math.max(0, nextQuestionAt - matchElapsed);
+        challengeTimerEl.textContent = formatTime(untilChallenge);
+        if (matchElapsed >= nextQuestionAt) openQuiz();
+      } else {
+        challengeTimerEl.textContent = "DONE";
+      }
 
       updateFighter(p1, { left: "KeyA", right: "KeyD", jump: "KeyW" }, dt);
       updateFighter(p2, { left: "ArrowLeft", right: "ArrowRight", jump: "ArrowUp" }, dt);
