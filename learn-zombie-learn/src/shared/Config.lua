@@ -58,7 +58,7 @@ Config.CHASE_NOTICE = 3
 Config.CHASE_GIVE_UP = 5
 -- Time between replacements while zombies are below the level's numbers.
 Config.RESPAWN_SECONDS = 2
-Config.MAX_WEAPONS = 3
+Config.MAX_WEAPONS = 2
 Config.MAX_POWERS = 1
 
 -- How long a correct answer scares the zombies; shorter on later levels.
