@@ -76,6 +76,7 @@ local hint = label(footer, "EQUIP FISTS OR A WEAPON  •  CLICK / TAP TO ATTACK"
 hint.TextXAlignment = Enum.TextXAlignment.Center
 
 local card = make("Frame", {
+	Name = "QuestionCard",
 	Visible = false,
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.48),
@@ -92,7 +93,28 @@ local questionTimer = label(card, "", UDim2.fromOffset(120, 22), UDim2.new(1, -1
 questionTimer.Name = "QuestionCountdown"
 questionTimer.TextXAlignment = Enum.TextXAlignment.Right
 local questionText = label(card, "", UDim2.new(1, -36, 0, 58), UDim2.fromOffset(18, 37), white, 19)
+questionText.Name = "QuestionText"
 local feedback = label(card, "", UDim2.new(1, -36, 0, 25), UDim2.fromOffset(18, 276), gold, 12)
+local explanation = label(card, "", UDim2.new(1, -36, 0, 125), UDim2.fromOffset(18, 105), muted, 15)
+explanation.Name = "AnswerExplanation"
+explanation.TextYAlignment = Enum.TextYAlignment.Top
+explanation.Visible = false
+local continueButton = make("TextButton", {
+	Name = "ContinueAfterExplanation",
+	Visible = false,
+	Size = UDim2.new(1, -36, 0, 45),
+	Position = UDim2.fromOffset(18, 247),
+	BackgroundColor3 = Color3.fromRGB(28, 90, 106),
+	BorderSizePixel = 0,
+	Text = "CONTINUE",
+	TextColor3 = white,
+	TextSize = 14,
+	Font = Enum.Font.GothamBold,
+}, card)
+round(continueButton, 7)
+local reviewHint = label(card, "FIGHT CONTINUES  •  CLOSES AFTER 10 SECONDS", UDim2.new(1, -36, 0, 16), UDim2.fromOffset(18, 296), muted, 10)
+reviewHint.TextXAlignment = Enum.TextXAlignment.Center
+reviewHint.Visible = false
 local buttons = {}
 for index = 1, 3 do
 	local button = make("TextButton", {
@@ -136,6 +158,19 @@ end
 
 local currentQuestion = nil
 local submitted = false
+local showingExplanation = false
+local reviewGeneration = 0
+
+local function closeExplanation()
+	if showingExplanation then
+		showingExplanation = false
+		reviewGeneration = reviewGeneration + 1
+		card.Visible = false
+	end
+end
+
+continueButton.Activated:Connect(closeExplanation)
+
 for index, button in ipairs(buttons) do
 	button.Activated:Connect(function()
 		if currentQuestion and not submitted then
@@ -153,7 +188,7 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 	if kind == "status" then
 		status.Text = data.message
 		timer.Text = data.seconds and string.format("%02d", data.seconds) or ""
-		if data.phase == "quiz" and currentQuestion then
+		if data.phase == "quiz" and currentQuestion and not showingExplanation then
 			questionTimer.Text = string.format("TIME LEFT: %02d", data.seconds)
 		end
 		if data.phase == "waiting" then
@@ -164,12 +199,21 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "question" then
 		currentQuestion = data.id
 		submitted = false
+		showingExplanation = false
+		reviewGeneration = reviewGeneration + 1
 		card.Visible = true
 		kicker.Text = string.format("QUESTION %d / 3", data.number)
 		questionTimer.Text = string.format("TIME LEFT: %02d", data.seconds)
+		questionTimer.Visible = true
 		questionText.Text = data.question
+		questionText.TextSize = 19
 		feedback.Text = "ANSWER CORRECTLY TO EARN A WEAPON"
+		feedback.Visible = true
+		explanation.Visible = false
+		continueButton.Visible = false
+		reviewHint.Visible = false
 		for index, button in ipairs(buttons) do
+			button.Visible = true
 			button.Text = string.format("%d. %s", index, data.choices[index])
 			button.BackgroundColor3 = Color3.fromRGB(28, 43, 66)
 			button.AutoButtonColor = true
@@ -179,15 +223,35 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 			feedback.TextColor3 = cyan
 			feedback.Text = "CORRECT! " .. string.upper(data.reward) .. " ADDED TO YOUR BACKPACK"
 		else
-			feedback.TextColor3 = Color3.fromRGB(255, 147, 161)
-			feedback.Text = "NOT QUITE. KEEP FIGHTING!"
+			showingExplanation = true
+			reviewGeneration = reviewGeneration + 1
+			local generation = reviewGeneration
+			kicker.Text = "YOU GOT IT WRONG"
+			questionTimer.Visible = false
+			questionText.Text = "Correct answer: " .. data.correctAnswer
+			questionText.TextSize = 16
+			feedback.Visible = false
+			explanation.Text = "Why: " .. data.explanation
+			explanation.Visible = true
+			continueButton.Visible = true
+			reviewHint.Visible = true
+			for _, button in ipairs(buttons) do
+				button.Visible = false
+			end
+			task.delay(10, function()
+				if reviewGeneration == generation then
+					closeExplanation()
+				end
+			end)
 		end
 	elseif kind == "questionEnd" then
 		if currentQuestion and not submitted then
 			notify("TIME'S UP")
 		end
 		currentQuestion = nil
-		card.Visible = false
+		if not showingExplanation then
+			card.Visible = false
+		end
 		feedback.TextColor3 = gold
 	elseif kind == "eliminated" then
 		notify("ELIMINATED — YOU WILL RETURN NEXT MATCH")

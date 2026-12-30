@@ -1,6 +1,6 @@
 # Network Survival
 
-A Roblox Studio free-for-all that also supports solo practice. When at least one player is present, a 10-second countdown starts. Everyone begins with fists and can jump. Three networking questions appear: at the start and after each of two 45-second fighting periods. Each question has a visible 8-second countdown; a correct answer grants a weapon. Incorrect or missed answers grant nothing.
+A Roblox Studio free-for-all that also supports solo practice. When at least one player is present, a 10-second countdown starts. Everyone begins with fists and can jump. Three networking questions appear: at the start and after each of two 45-second fighting periods. Each question has a visible 8-second countdown; a correct answer grants a weapon. Incorrect answers show the right answer and an explanation; incorrect or missed answers grant nothing. The review closes after 10 seconds or when the player presses Continue; combat continues during the review.
 
 Players respawn and keep earned weapons until all three questions are complete. In multiplayer, sudden death then begins: eliminated players spectate, and the last surviving participant wins. A solo round ends as practice after the third question. Players who join during a match wait in the lobby for the next one.
 

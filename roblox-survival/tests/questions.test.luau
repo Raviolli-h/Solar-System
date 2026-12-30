@@ -4,6 +4,7 @@ local seen = {}
 assert(#questions >= 3, "A match needs at least three different questions")
 for index, question in ipairs(questions) do
 	assert(type(question.question) == "string" and #question.question > 0, "Missing question at " .. index)
+	assert(type(question.explanation) == "string" and #question.explanation > 0, "Missing explanation at " .. index)
 	assert(not seen[question.question], "Duplicate question: " .. question.question)
 	seen[question.question] = true
 	assert(#question.choices == 3, "Each question must have three choices")

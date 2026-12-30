@@ -358,7 +358,12 @@ action.OnServerEvent:Connect(function(player, kind, id, choice)
 		table.insert(state.weapons, reward)
 		giveLoadout(player)
 	end
-	event:FireClient(player, "answer", { correct = correct, reward = reward and reward.name })
+	local result = { correct = correct, reward = reward and reward.name }
+	if not correct then
+		result.correctAnswer = activeQuestion.correctAnswer
+		result.explanation = activeQuestion.explanation
+	end
+	event:FireClient(player, "answer", result)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
@@ -375,6 +380,8 @@ local function askQuestion(question, number)
 	activeQuestion = {
 		id = questionId,
 		answer = question.answer,
+		correctAnswer = question.choices[question.answer],
+		explanation = question.explanation,
 		answered = {},
 		deadline = os.clock() + ANSWER_SECONDS,
 	}
