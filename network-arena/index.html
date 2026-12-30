@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Network Arena</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="game">
+      <header class="topbar">
+        <div class="brand"><span>⚡</span> NETWORK ARENA</div>
+        <div class="round-info"><span id="roundLabel">ROUND 1</span><b id="matchTimer">00:00</b></div>
+      </header>
+
+      <section class="arena-shell">
+        <div class="hud">
+          <div class="fighter-hud player-one">
+            <div class="fighter-name"><span>P1</span> CYAN</div>
+            <div class="health-track"><div id="p1Health" class="health-fill"></div></div>
+            <div class="weapon-row">WEAPON <strong id="p1Weapon">FISTS</strong></div>
+          </div>
+          <div class="quiz-countdown">
+            <span>NETWORK CHALLENGE</span>
+            <b id="challengeTimer">10</b>
+          </div>
+          <div class="fighter-hud player-two">
+            <div class="fighter-name">MAGENTA <span>P2</span></div>
+            <div class="health-track"><div id="p2Health" class="health-fill"></div></div>
+            <div class="weapon-row">WEAPON <strong id="p2Weapon">FISTS</strong></div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="arena" width="1100" height="620" aria-label="Two player platform fighting arena"></canvas>
+          <div id="announcement" class="announcement" hidden></div>
+          <div id="quizModal" class="quiz-modal" hidden>
+            <div class="quiz-card">
+              <p id="quizKicker" class="quiz-kicker">NETWORK CHALLENGE</p>
+              <h2 id="quizQuestion"></h2>
+              <div id="quizChoices" class="quiz-choices"></div>
+              <div class="quiz-controls">
+                <span><b>P1</b> Z / X / C</span>
+                <span><b>P2</b> 1 / 2 / 3</span>
+              </div>
+            </div>
+          </div>
+          <div id="startModal" class="start-modal">
+            <div class="start-card">
+              <p>LOCAL PVP // NETWORK TRAINING</p>
+              <h1>NETWORK<br>ARENA</h1>
+              <p class="subtitle">Fight for control. Every 10 seconds, answer a networking question to earn or lose a weapon.</p>
+              <button id="startButton" type="button">START BATTLE <span>→</span></button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="controls">
+          <div><b>P1 CYAN</b><span>A/D Move</span><span>W Jump</span><span>F Attack</span><span>G Heavy</span></div>
+          <div><b>P2 MAGENTA</b><span>←/→ Move</span><span>↑ Jump</span><span>K Attack</span><span>L Heavy</span></div>
+        </footer>
+      </section>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>

@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+  --cyan: #58d7ec;
+  --pink: #ff5d9e;
+  --gold: #ffd36a;
+  --ink: #09101f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 50% 0, rgba(64, 92, 154, .24), transparent 38rem),
+    #070d19;
+  color: #edf4ff;
+  font-family: Inter, "Segoe UI", sans-serif;
+  overflow-x: hidden;
+}
+
+button { font: inherit; }
+.game { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+.topbar { height: 70px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(156, 181, 230, .13); }
+.brand { color: #f5f7ff; font-weight: 900; letter-spacing: 2.5px; font-size: 13px; }
+.brand span { color: var(--gold); margin-right: 9px; }
+.round-info { display: flex; align-items: center; gap: 18px; color: #8997b4; font-size: 10px; letter-spacing: 1.5px; }
+.round-info b { min-width: 58px; color: var(--cyan); font-family: "Courier New", monospace; font-size: 15px; }
+.arena-shell { margin-top: 18px; border: 1px solid rgba(156, 181, 230, .16); border-radius: 10px; overflow: hidden; background: #0c1425; box-shadow: 0 24px 80px rgba(0, 0, 0, .34); }
+.hud { height: 92px; display: grid; grid-template-columns: 1fr 140px 1fr; align-items: center; gap: 20px; padding: 11px 20px; background: linear-gradient(90deg, rgba(18, 42, 65, .75), #10182b 50%, rgba(59, 26, 51, .75)); border-bottom: 1px solid rgba(156, 181, 230, .12); }
+.fighter-hud { max-width: 390px; }
+.player-two { justify-self: end; width: 100%; text-align: right; }
+.fighter-name { display: flex; justify-content: space-between; margin-bottom: 7px; font-size: 11px; font-weight: 900; letter-spacing: 2px; }
+.fighter-name span { color: #aab6cd; }
+.player-one .fighter-name { color: var(--cyan); }
+.player-two .fighter-name { color: var(--pink); }
+.health-track { height: 14px; overflow: hidden; border: 1px solid rgba(220, 231, 255, .16); border-radius: 3px; background: #080d18; }
+.health-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #36aabd, var(--cyan)); transition: width .18s; }
+.player-two .health-fill { margin-left: auto; background: linear-gradient(90deg, var(--pink), #cb3e82); }
+.weapon-row { margin-top: 7px; color: #7f8dab; font-size: 8px; letter-spacing: 1.5px; }
+.weapon-row strong { color: var(--gold); }
+.quiz-countdown { text-align: center; }
+.quiz-countdown span { display: block; color: #8795b2; font-size: 8px; letter-spacing: 1.2px; }
+.quiz-countdown b { display: block; margin-top: 5px; color: var(--gold); font: 700 24px "Courier New", monospace; }
+.canvas-wrap { position: relative; height: 620px; background: #080f20; }
+canvas { display: block; width: 100%; height: 100%; }
+.announcement { position: absolute; left: 50%; top: 18%; z-index: 4; transform: translateX(-50%); padding: 10px 18px; border: 1px solid rgba(255, 211, 106, .5); border-radius: 4px; background: rgba(11, 17, 32, .92); color: var(--gold); font-size: 13px; font-weight: 900; letter-spacing: 2px; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.start-modal, .quiz-modal { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(5, 9, 19, .73); backdrop-filter: blur(5px); }
+.start-modal[hidden], .quiz-modal[hidden] { display: none; }
+.start-card { width: min(460px, calc(100% - 40px)); padding: 34px 38px; border: 1px solid rgba(88, 215, 236, .28); border-radius: 8px; background: linear-gradient(145deg, rgba(16, 29, 54, .98), rgba(18, 16, 38, .98)); text-align: center; box-shadow: 0 28px 80px rgba(0, 0, 0, .55); }
+.start-card > p:first-child { color: var(--cyan); font-size: 9px; letter-spacing: 2px; }
+.start-card h1 { margin: 12px 0 14px; color: #f7f9ff; font-size: clamp(42px, 7vw, 68px); line-height: .82; letter-spacing: -4px; text-shadow: 3px 3px 0 #b64178, -3px -3px 0 #357c96; }
+.start-card .subtitle { margin: 22px auto; max-width: 360px; color: #abb7cf; font-size: 13px; line-height: 1.65; }
+.start-card button { width: 100%; display: flex; justify-content: space-between; padding: 14px 16px; border: 0; border-radius: 4px; background: linear-gradient(90deg, var(--cyan), #99eddc); color: #09131f; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; cursor: pointer; }
+.quiz-card { width: min(580px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; padding: 24px 28px 20px; border: 1px solid rgba(255, 211, 106, .36); border-radius: 8px; background: rgba(11, 18, 34, .98); box-shadow: 0 24px 80px rgba(0, 0, 0, .55); }
+.quiz-kicker { margin: 0 0 9px; color: var(--gold); font-size: 9px; letter-spacing: 2px; }
+.quiz-card h2 { min-height: 50px; margin: 0 0 15px; font-size: clamp(17px, 3vw, 23px); line-height: 1.35; }
+.quiz-choices { display: grid; gap: 8px; }
+.quiz-choice { width: 100%; padding: 11px 13px; border: 1px solid rgba(156, 181, 230, .22); border-radius: 5px; background: #121d33; color: #dbe4f5; text-align: left; font-size: 12px; cursor: pointer; }
+.quiz-choice:hover { border-color: var(--cyan); }
+.quiz-choice.correct { border-color: #74ddb0; background: rgba(55, 133, 105, .32); }
+.quiz-choice.incorrect { border-color: #ff718b; background: rgba(151, 57, 82, .32); }
+.quiz-choice:disabled { cursor: default; }
+.quiz-controls { display: flex; justify-content: space-between; margin-top: 14px; color: #8290ab; font-size: 9px; letter-spacing: 1px; }
+.quiz-controls b { color: var(--cyan); }
+.quiz-controls span:last-child b { color: var(--pink); }
+.controls { min-height: 64px; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 10px 20px; border-top: 1px solid rgba(156, 181, 230, .12); background: #101729; }
+.controls div { display: flex; align-items: center; gap: 8px; color: #8593af; font-size: 9px; }
+.controls b { color: var(--cyan); margin-right: 5px; }
+.controls div:last-child b { color: var(--pink); }
+.controls span { padding: 5px 7px; border: 1px solid rgba(156, 181, 230, .12); border-radius: 3px; }
+
+@media (max-width: 760px) {
+  .game { width: min(100% - 16px, 1180px); }
+  .topbar { height: 58px; }
+  .arena-shell { margin-top: 8px; }
+  .hud { height: 84px; grid-template-columns: 1fr 74px 1fr; gap: 8px; padding: 8px; }
+  .fighter-name { font-size: 9px; }
+  .weapon-row { font-size: 7px; }
+  .quiz-countdown span { font-size: 6px; }
+  .canvas-wrap { height: min(620px, 58vh); min-height: 380px; }
+  .controls { align-items: flex-start; flex-direction: column; }
+  .controls div { flex-wrap: wrap; }
+}
