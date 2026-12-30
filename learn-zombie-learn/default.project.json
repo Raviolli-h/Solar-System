@@ -1,0 +1,28 @@
+{
+  "name": "LearnZombieLearn",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "ZombieShared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "ZombieGame": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "DevCameraOcclusionMode": "Invisicam",
+        "CameraMaxZoomDistance": 45,
+        "CameraMinZoomDistance": 14
+      },
+      "StarterPlayerScripts": {
+        "ZombieClient": {
+          "$path": "src/client/ZombieClient.client.lua"
+        }
+      }
+    }
+  }
+}

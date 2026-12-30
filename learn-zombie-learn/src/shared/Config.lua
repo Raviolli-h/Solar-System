@@ -1,0 +1,74 @@
+-- Game data shared by the server and client. Plain Luau so it can be tested outside Roblox.
+local Config = {}
+
+-- cone is how directly the player must face a target (1 = dead ahead).
+Config.fists = { name = "Fists", damage = 10, range = 7, cooldown = 0.5, cone = 0.2, knockback = 15, style = "punch" }
+
+Config.weapons = {
+	{ name = "Baseball Bat", damage = 22, range = 9, cooldown = 0.65, cone = 0.2, knockback = 45, style = "swing" },
+	{ name = "Sword", damage = 30, range = 9.5, cooldown = 0.6, cone = 0.2, knockback = 20, style = "swing" },
+	{ name = "Battle Axe", damage = 48, range = 9, cooldown = 0.95, cone = 0.2, knockback = 30, style = "swing", cleave = true },
+	{ name = "Spear", damage = 28, range = 14, cooldown = 0.7, cone = 0.55, knockback = 25, style = "thrust" },
+	{ name = "War Hammer", damage = 60, range = 9, cooldown = 1.3, cone = 0, knockback = 70, style = "swing", cleave = true },
+	{ name = "Katana", damage = 26, range = 10, cooldown = 0.35, cone = 0.2, knockback = 12, style = "swing" },
+	{ name = "Scythe", damage = 36, range = 12, cooldown = 0.85, cone = -0.2, knockback = 20, style = "swing", cleave = true },
+	{ name = "Laser Saber", damage = 55, range = 11, cooldown = 0.5, cone = 0.1, knockback = 20, style = "swing", cleave = true },
+	{ name = "Blaster", damage = 24, range = 70, cooldown = 0.45, cone = 0.93, knockback = 10, style = "shoot" },
+}
+
+Config.powers = {
+	{ id = "doubleJump", name = "Double Jump", info = "Jump again in mid-air" },
+	{ id = "speed", name = "Super Speed", info = "Run much faster" },
+	{ id = "superJump", name = "Super Jump", info = "Leap twice as high" },
+	{ id = "shield", name = "Shield", info = "Take half damage" },
+	{ id = "regen", name = "Regeneration", info = "Heal over time" },
+	{ id = "strength", name = "Super Strength", info = "Deal 50% more damage" },
+	{ id = "frost", name = "Frost Touch", info = "Hits slow zombies" },
+	{ id = "shockwave", name = "Shockwave", info = "Press E to blast nearby zombies" },
+	{ id = "vitality", name = "Vitality", info = "+75 maximum health" },
+}
+
+Config.levels = {
+	{ name = "Maple Street", size = 4, walkers = 6, runners = 0, brutes = 0, goal = "Trophy" },
+	{ name = "Market Row", size = 5, walkers = 8, runners = 3, brutes = 0, goal = "Button" },
+	{ name = "Graveyard Lane", size = 6, walkers = 10, runners = 4, brutes = 2, goal = "Trophy" },
+	{ name = "Harbour District", size = 7, walkers = 13, runners = 6, brutes = 3, goal = "Button" },
+	{ name = "Downtown", size = 8, walkers = 16, runners = 8, brutes = 5, goal = "Trophy" },
+}
+
+Config.zombies = {
+	walker = { health = 60, speed = 8, damage = 8, scale = 1, color = { 106, 158, 92 } },
+	runner = { health = 40, speed = 14, damage = 6, scale = 0.9, color = { 184, 190, 76 } },
+	brute = { health = 180, speed = 6.5, damage = 18, scale = 1.4, color = { 78, 104, 116 } },
+}
+
+Config.ANSWER_SECONDS = 8
+Config.REVIEW_SECONDS = 10
+Config.SHOCKWAVE_COOLDOWN = 8
+
+-- Picks a new weapon or power. Falls back to the other kind, then to a full heal.
+function Config.pickReward(kind, ownedWeapons, ownedPowers, random)
+	local function unowned(list, owned, key)
+		local available = {}
+		for _, item in ipairs(list) do
+			if not table.find(owned, item[key]) then
+				table.insert(available, item)
+			end
+		end
+		return available
+	end
+	local weapons = unowned(Config.weapons, ownedWeapons, "name")
+	local powers = unowned(Config.powers, ownedPowers, "id")
+	if kind == "weapon" and #weapons == 0 then
+		kind = "power"
+	elseif kind == "power" and #powers == 0 then
+		kind = "weapon"
+	end
+	local pool = kind == "weapon" and weapons or powers
+	if #pool == 0 then
+		return "heal", nil
+	end
+	return kind, pool[random(#pool)]
+end
+
+return Config

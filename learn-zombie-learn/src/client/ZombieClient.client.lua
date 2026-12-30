@@ -1,0 +1,418 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local Config = require(ReplicatedStorage:WaitForChild("ZombieShared"):WaitForChild("Config"))
+local remotes = ReplicatedStorage:WaitForChild("ZombieRemotes")
+local gameEvent = remotes:WaitForChild("GameEvent")
+local playerAction = remotes:WaitForChild("PlayerAction")
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ZombieUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+
+local white = Color3.fromRGB(239, 247, 255)
+local muted = Color3.fromRGB(163, 183, 205)
+local green = Color3.fromRGB(140, 235, 110)
+local darkGreen = Color3.fromRGB(46, 120, 70)
+local gold = Color3.fromRGB(255, 213, 106)
+local red = Color3.fromRGB(255, 100, 110)
+local panelColor = Color3.fromRGB(16, 24, 30)
+local buttonColor = Color3.fromRGB(34, 52, 62)
+
+local function make(className, properties, parent)
+	local object = Instance.new(className)
+	for key, value in pairs(properties) do
+		object[key] = value
+	end
+	object.Parent = parent
+	return object
+end
+
+local function panel(className, properties, parent)
+	properties.BackgroundColor3 = properties.BackgroundColor3 or panelColor
+	properties.BorderSizePixel = 0
+	local object = make(className, properties, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 8) }, object)
+	return object
+end
+
+local function label(parent, size, position, color, textSize)
+	return make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = size,
+		Position = position,
+		Text = "",
+		TextColor3 = color,
+		TextSize = textSize,
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+	}, parent)
+end
+
+local header = panel("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(1, -24, 0, 70), BackgroundTransparency = 0.1 }, gui)
+make("UISizeConstraint", { MaxSize = Vector2.new(620, 70) }, header)
+local title = label(header, UDim2.new(1, -150, 0, 18), UDim2.fromOffset(14, 7), green, 13)
+title.Text = "LEARN ZOMBIE LEARN"
+local message = label(header, UDim2.new(1, -150, 0, 22), UDim2.fromOffset(14, 26), white, 18)
+message.Text = "Loading the town..."
+local objective = label(header, UDim2.new(1, -28, 0, 16), UDim2.fromOffset(14, 49), muted, 12)
+local zombieCount = label(header, UDim2.fromOffset(130, 30), UDim2.new(1, -144, 0, 12), red, 14)
+zombieCount.TextXAlignment = Enum.TextXAlignment.Right
+
+local healthTrack = panel("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 84), Size = UDim2.fromOffset(300, 18) }, gui)
+local healthFill = panel("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = green }, healthTrack)
+local healthText = label(healthTrack, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), white, 11)
+healthText.TextXAlignment = Enum.TextXAlignment.Center
+healthText.TextStrokeTransparency = 0.4
+healthText.ZIndex = 2
+
+local powerList = label(gui, UDim2.fromOffset(200, 220), UDim2.fromOffset(12, 110), gold, 13)
+powerList.TextYAlignment = Enum.TextYAlignment.Top
+powerList.TextStrokeTransparency = 0.3
+
+local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = red, BackgroundTransparency = 1, BorderSizePixel = 0 }, gui)
+
+local hotbar = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 54), BackgroundTransparency = 1 }, gui)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, hotbar)
+
+local function hotButton(order, color)
+	local button = panel("TextButton", { LayoutOrder = order, Size = UDim2.new(1 / 12, -4, 1, 0), BackgroundColor3 = color or buttonColor, TextColor3 = white, TextSize = 11, TextWrapped = true, Font = Enum.Font.GothamBold }, hotbar)
+	make("UISizeConstraint", { MaxSize = Vector2.new(84, 54) }, button)
+	return button
+end
+
+local slotButtons = {}
+for slot = 0, #Config.weapons do
+	slotButtons[slot] = hotButton(slot)
+	slotButtons[slot].Visible = slot == 0
+end
+slotButtons[0].Text = "0\nFISTS"
+local attackButton = hotButton(20, Color3.fromRGB(150, 60, 60))
+attackButton.Text = "Q\nATTACK"
+local shockButton = hotButton(21, Color3.fromRGB(60, 100, 170))
+shockButton.Text = "E\nSHOCK"
+shockButton.Visible = false
+
+local card = panel("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.new(1, -32, 0, 310), ZIndex = 5 }, gui)
+make("UISizeConstraint", { MaxSize = Vector2.new(560, 310) }, card)
+make("UIStroke", { Color = green, Thickness = 2 }, card)
+local kicker = label(card, UDim2.new(1, -150, 0, 20), UDim2.fromOffset(18, 12), green, 13)
+local countdown = label(card, UDim2.fromOffset(130, 20), UDim2.new(1, -148, 0, 12), gold, 13)
+countdown.TextXAlignment = Enum.TextXAlignment.Right
+local questionText = label(card, UDim2.new(1, -36, 0, 62), UDim2.fromOffset(18, 38), white, 18)
+local detail = label(card, UDim2.new(1, -36, 0, 135), UDim2.fromOffset(18, 106), muted, 16)
+detail.TextYAlignment = Enum.TextYAlignment.Top
+local continueButton = panel("TextButton", { Position = UDim2.fromOffset(18, 250), Size = UDim2.new(1, -36, 0, 44), BackgroundColor3 = darkGreen, Text = "CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
+local choiceButtons = {}
+for index = 1, 3 do
+	choiceButtons[index] = panel("TextButton", { Position = UDim2.fromOffset(18, 106 + (index - 1) * 62), Size = UDim2.new(1, -36, 0, 52), BackgroundColor3 = buttonColor, TextColor3 = white, TextSize = 14, TextWrapped = true, Font = Enum.Font.GothamMedium }, card)
+end
+-- Card children must draw above the card itself.
+for _, child in ipairs(card:GetChildren()) do
+	if child:IsA("GuiObject") then
+		child.ZIndex = 6
+	end
+end
+
+local currentQuestion = nil
+local answered = false
+local countdownEnd = 0
+
+local function setChoices(visible)
+	for _, button in ipairs(choiceButtons) do
+		button.Visible = visible
+	end
+end
+
+for index, button in ipairs(choiceButtons) do
+	button.Activated:Connect(function()
+		if currentQuestion and not answered then
+			answered = true
+			button.BackgroundColor3 = darkGreen
+			playerAction:FireServer("answer", currentQuestion, index)
+		end
+	end)
+end
+continueButton.Activated:Connect(function()
+	if currentQuestion then
+		playerAction:FireServer("continue", currentQuestion)
+		card.Visible = false
+	end
+end)
+
+local activeSwings = {}
+local function findShoulder(character, side)
+	-- R15 keeps shoulder joints in the arms; newer avatars use AnimationConstraint.
+	local joint = character:FindFirstChild(side .. "Shoulder", true)
+	if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
+		return joint
+	end
+	return nil
+end
+
+local function playSwing(character, style)
+	local shoulder = findShoulder(character, "Right")
+	if not shoulder then
+		return
+	end
+	if activeSwings[shoulder] then
+		activeSwings[shoulder]:Disconnect()
+	end
+	local duration = style == "swing" and 0.35 or 0.25
+	local started = os.clock()
+	local connection
+	connection = RunService.PreSimulation:Connect(function()
+		local progress = (os.clock() - started) / duration
+		if progress >= 1 or not shoulder.Parent then
+			connection:Disconnect()
+			activeSwings[shoulder] = nil
+			if shoulder.Parent then
+				shoulder.Transform = CFrame.identity
+			end
+			return
+		end
+		local wave = math.sin(progress * math.pi)
+		local angle
+		if style == "swing" then
+			angle = 175 - 145 * progress
+		elseif style == "thrust" then
+			angle = 45 + 55 * wave
+		elseif style == "shoot" then
+			angle = 90 + 20 * wave
+		else
+			angle = 100 * wave
+		end
+		shoulder.Transform = CFrame.Angles(math.rad(angle), 0, 0)
+	end)
+	activeSwings[shoulder] = connection
+end
+
+local nextSwing = 0
+local function attack()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if card.Visible or not humanoid or humanoid.Health <= 0 or os.clock() < nextSwing then
+		return
+	end
+	local tool = character:FindFirstChildOfClass("Tool")
+	nextSwing = os.clock() + (tool and tool:GetAttribute("Cooldown") or Config.fists.cooldown) + 0.05
+	playSwing(character, tool and tool:GetAttribute("Style") or "punch")
+	playerAction:FireServer("attack")
+end
+
+local nextShock = 0
+local hasShockwave = false
+local function shockwave()
+	if hasShockwave and not card.Visible and os.clock() >= nextShock then
+		nextShock = os.clock() + Config.SHOCKWAVE_COOLDOWN + 0.05
+		playerAction:FireServer("shockwave")
+	end
+end
+
+local function findTool(slot)
+	local containers = { player.Character, player:FindFirstChildOfClass("Backpack") }
+	for _, container in pairs(containers) do
+		for _, child in ipairs(container:GetChildren()) do
+			if child:IsA("Tool") and child:GetAttribute("Slot") == slot then
+				return child
+			end
+		end
+	end
+	return nil
+end
+
+local function equip(slot)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if slot == 0 then
+		humanoid:UnequipTools()
+		return
+	end
+	local tool = findTool(slot)
+	if tool and tool.Parent ~= character then
+		humanoid:EquipTool(tool)
+	end
+end
+
+for slot = 0, #Config.weapons do
+	slotButtons[slot].Activated:Connect(function()
+		equip(slot)
+	end)
+end
+attackButton.Activated:Connect(attack)
+shockButton.Activated:Connect(shockwave)
+
+local numberKeys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine }
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	-- Clicking the world attacks, with or without a weapon.
+	if input.KeyCode == Enum.KeyCode.Q or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		attack()
+	elseif input.KeyCode == Enum.KeyCode.E then
+		shockwave()
+	elseif input.KeyCode == Enum.KeyCode.Zero then
+		equip(0)
+	else
+		local slot = table.find(numberKeys, input.KeyCode)
+		if slot then
+			equip(slot)
+		end
+	end
+end)
+
+local doubleJumpOwned = false
+local jumpedInAir = false
+local airborneSince = math.huge
+UserInputService.JumpRequest:Connect(function()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not doubleJumpOwned or not humanoid or jumpedInAir then
+		return
+	end
+	local state = humanoid:GetState()
+	if (state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping)
+		and os.clock() - airborneSince > 0.2
+	then
+		jumpedInAir = true
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end)
+
+local function watchCharacter(character)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not humanoid then
+		return
+	end
+	jumpedInAir = false
+	humanoid.StateChanged:Connect(function(_, state)
+		if state == Enum.HumanoidStateType.Landed or state == Enum.HumanoidStateType.Running then
+			jumpedInAir = false
+		elseif state == Enum.HumanoidStateType.Jumping and not jumpedInAir then
+			airborneSince = os.clock()
+		end
+	end)
+end
+player.CharacterAdded:Connect(watchCharacter)
+if player.Character then
+	task.spawn(watchCharacter, player.Character)
+end
+
+local heldWeapons = {}
+RunService.RenderStepped:Connect(function()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		healthFill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
+		healthFill.BackgroundColor3 = humanoid.Health <= humanoid.MaxHealth * 0.3 and red or darkGreen
+		healthText.Text = string.format("HEALTH %d / %d", math.ceil(humanoid.Health), math.ceil(humanoid.MaxHealth))
+	end
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	for slot = 0, #Config.weapons do
+		local held
+		if slot == 0 then
+			held = tool == nil
+		else
+			held = tool ~= nil and tool.Name == heldWeapons[slot]
+		end
+		slotButtons[slot].BackgroundColor3 = held and darkGreen or buttonColor
+	end
+	if card.Visible and countdown.Visible then
+		countdown.Text = string.format("TIME LEFT: %02d", math.max(0, math.ceil(countdownEnd - os.clock())))
+	end
+end)
+
+-- Zombies hold their arms out in front of them.
+RunService.PreSimulation:Connect(function()
+	local town = workspace:FindFirstChild("ZombieTown")
+	if not town then
+		return
+	end
+	for _, model in ipairs(town:GetChildren()) do
+		if model:GetAttribute("Zombie") then
+			local humanoid = model:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 then
+				for _, side in ipairs({ "Left", "Right" }) do
+					local shoulder = findShoulder(model, side)
+					if shoulder then
+						shoulder.Transform = CFrame.Angles(math.rad(88), 0, 0)
+					end
+				end
+			end
+		end
+	end
+end)
+
+gameEvent.OnClientEvent:Connect(function(kind, data)
+	if kind == "status" then
+		title.Text = string.format("LEARN ZOMBIE LEARN  •  LEVEL %d: %s", data.level, string.upper(data.name))
+		message.Text = data.message
+		objective.Text = data.objective
+		zombieCount.Text = "ZOMBIES: " .. data.zombies
+	elseif kind == "inventory" then
+		heldWeapons = data.weapons
+		for slot = 1, #Config.weapons do
+			local name = data.weapons[slot]
+			slotButtons[slot].Visible = name ~= nil
+			slotButtons[slot].Text = name and (slot .. "\n" .. string.upper(name)) or ""
+		end
+		local names = {}
+		for _, power in ipairs(Config.powers) do
+			if table.find(data.powers, power.id) then
+				table.insert(names, "★ " .. power.name)
+			end
+		end
+		powerList.Text = table.concat(names, "\n")
+		doubleJumpOwned = table.find(data.powers, "doubleJump") ~= nil
+		hasShockwave = table.find(data.powers, "shockwave") ~= nil
+		shockButton.Visible = hasShockwave
+	elseif kind == "question" then
+		currentQuestion = data.id
+		answered = false
+		countdownEnd = os.clock() + data.seconds
+		kicker.Text = data.reward == "weapon" and "ANSWER TO WIN A WEAPON" or "ANSWER TO WIN A SUPERPOWER"
+		countdown.Visible = true
+		questionText.Text = data.question
+		detail.Visible = false
+		continueButton.Visible = false
+		for index, button in ipairs(choiceButtons) do
+			button.Text = data.choices[index]
+			button.BackgroundColor3 = buttonColor
+		end
+		setChoices(true)
+		card.Visible = true
+	elseif kind == "answer" then
+		setChoices(false)
+		countdown.Visible = false
+		detail.Visible = true
+		if data.correct then
+			kicker.Text = "CORRECT!"
+			detail.Text = data.message
+		else
+			kicker.Text = data.timedOut and "TIME'S UP" or "YOU GOT IT WRONG"
+			questionText.Text = "Correct answer: " .. data.correctAnswer
+			detail.Text = "Why: " .. data.explanation
+			continueButton.Visible = true
+		end
+	elseif kind == "questionEnd" then
+		currentQuestion = nil
+		card.Visible = false
+	elseif kind == "hurt" then
+		flash.BackgroundTransparency = 0.65
+		task.delay(0.15, function()
+			flash.BackgroundTransparency = 1
+		end)
+	end
+end)
