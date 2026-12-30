@@ -10,6 +10,7 @@ local Town = require(script.Parent.Town)
 local Weapons = require(script.Parent.Weapons)
 local Zombies = require(script.Parent.Zombies)
 local questions = require(script.Parent.Questions)
+local reasons = require(script.Parent.Reasons)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "ZombieRemotes"
@@ -428,9 +429,14 @@ local function askQuestion(kind)
 		correctAnswer = question.choices[question.answer],
 		explanation = question.explanation,
 	}
+	local scare = Config.frightenSeconds(levelNumber)
 	if result.correct then
 		correctAnswers = correctAnswers + 1
 		result.message = grant(kind) .. "\n" .. progress()
+			.. "\nThe zombies will be scared of you for " .. scare .. " seconds!"
+	elseif current.choice then
+		result.yourAnswer = question.choices[current.choice]
+		result.whyWrong = reasons[result.yourAnswer]
 	end
 	send("answer", result)
 	sendInventory()
@@ -442,6 +448,9 @@ local function askQuestion(kind)
 	send("questionEnd")
 	setFrozen(false)
 	phase = "playing"
+	if result.correct then
+		Zombies.frighten(scare)
+	end
 end
 
 action.OnServerEvent:Connect(function(player, kind, id, choice)
@@ -614,12 +623,14 @@ local function playLevel()
 			end
 		end
 		respawnZombies(Town.cellAt(maze.size, currentRoot.Position))
-		Zombies.update(maze, currentRoot.Position, damageHero, os.clock() < hiddenUntil)
+		Zombies.update(maze, currentRoot.Position, currentRoot.CFrame.LookVector, damageHero, os.clock() < hiddenUntil)
 		if has("regen") and os.clock() >= nextRegen then
 			nextRegen = os.clock() + 1
 			currentHumanoid.Health = math.min(currentHumanoid.MaxHealth, currentHumanoid.Health + 3)
 		end
-		status(atGoal and "LOCKED! Answer more questions" or "Survive!")
+		status(atGoal and "LOCKED! Answer more questions"
+			or Zombies.frightened() and "The zombies are scared - get them!"
+			or "Survive!")
 	end
 end
 

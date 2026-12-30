@@ -57,6 +57,11 @@ Config.RESPAWN_SECONDS = 2
 Config.MAX_WEAPONS = 3
 Config.MAX_POWERS = 1
 
+-- How long a correct answer scares the zombies; shorter on later levels.
+function Config.frightenSeconds(levelNumber)
+	return math.max(3, 8 - levelNumber)
+end
+
 -- Adds item, dropping the oldest entries beyond limit. Returns the last one dropped.
 function Config.addLimited(list, item, limit)
 	table.insert(list, item)

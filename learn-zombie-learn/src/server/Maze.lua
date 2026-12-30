@@ -120,4 +120,75 @@ function Maze.hiddenGoal(maze, from, random)
 	return pool[random(#pool)], distance
 end
 
+-- Chase behaviour modelled on the four Pac-Man ghosts.
+Maze.PERSONALITIES = { "chaser", "ambusher", "flanker", "shy" }
+Maze.SCATTER_SECONDS = 7
+Maze.CHASE_SECONDS = 20
+
+-- Zombies take turns between heading to their own corners and hunting.
+function Maze.mode(elapsed)
+	return elapsed % (Maze.SCATTER_SECONDS + Maze.CHASE_SECONDS) < Maze.SCATTER_SECONDS and "scatter" or "chase"
+end
+
+function Maze.corner(size, personality)
+	local corners = {
+		chaser = Maze.index(size, size, 1),
+		ambusher = Maze.index(size, 1, 1),
+		flanker = Maze.index(size, size, size),
+		shy = Maze.index(size, 1, size),
+	}
+	return corners[personality]
+end
+
+-- The cell a hunting zombie heads for. context has player and cell (the zombie's),
+-- facingX and facingY (the player's direction) and chaser (a chaser's cell, if any).
+function Maze.target(maze, personality, context)
+	local size = maze.size
+	local x, y = Maze.coordinates(size, context.player)
+	local function clamped(cellX, cellY)
+		return Maze.index(size, math.max(1, math.min(size, cellX)), math.max(1, math.min(size, cellY)))
+	end
+	if personality == "ambusher" then
+		-- Cuts the player off by aiming ahead of them.
+		return clamped(x + context.facingX * 2, y + context.facingY * 2)
+	elseif personality == "flanker" then
+		-- Mirrors a chaser through the point just ahead of the player, closing a pincer.
+		local aheadX, aheadY = x + context.facingX, y + context.facingY
+		local chaserX, chaserY = Maze.coordinates(size, context.chaser or context.cell)
+		return clamped(aheadX * 2 - chaserX, aheadY * 2 - chaserY)
+	elseif personality == "shy" and Maze.field(maze, context.player)[context.cell] < 3 then
+		return Maze.corner(size, personality)
+	end
+	return context.player
+end
+
+-- The next street to walk to. Like a ghost, never turns back except at a dead end.
+-- With no target (frightened) the turn is random.
+function Maze.nextCell(maze, cell, previous, target, random)
+	local options = {}
+	for _, side in ipairs(SIDES) do
+		if maze.cells[cell][side] then
+			local other = Maze.neighbor(maze.size, cell, side)
+			if other ~= previous then
+				table.insert(options, other)
+			end
+		end
+	end
+	if #options == 0 then
+		return previous or cell
+	end
+	if not target then
+		return options[random(#options)]
+	end
+	-- Distance along the streets, so dead ends cannot trap a zombie in a loop.
+	local distance = Maze.field(maze, target)
+	local best = options[1]
+	for _, other in ipairs(options) do
+		if distance[other] < distance[best] then
+			best = other
+		end
+	end
+	return best
+end
+
 return Maze

@@ -7,11 +7,23 @@ local Town = require(script.Parent.Town)
 
 local Zombies = {}
 
-local AGGRO_CELLS = 3
 local REACH = 4.5
+-- Eye colours show which ghost behaviour a zombie follows.
+local EYES = {
+	chaser = Color3.fromRGB(255, 50, 40),
+	ambusher = Color3.fromRGB(255, 130, 220),
+	flanker = Color3.fromRGB(60, 230, 255),
+	shy = Color3.fromRGB(255, 170, 40),
+}
+local SCARED = { 50, 70, 230 }
 local template = nil
 local walkAnimation = nil
 local alive = {}
+-- Play time in seconds; it does not advance while questions have the game paused.
+local clock = 0
+local lastUpdate = 0
+local frightenedUntil = 0
+local lastMode = "scatter"
 
 local function createTemplate()
 	if template then
@@ -33,22 +45,26 @@ local function createTemplate()
 	return template
 end
 
-local function paint(model, color)
+local function recolor(model, color)
 	local skin = Color3.fromRGB(color[1], color[2], color[3])
 	local shirt = skin:Lerp(Color3.new(0, 0, 0), 0.45)
 	for _, child in ipairs(model:GetDescendants()) do
-		if child:IsA("BasePart") then
+		if child:IsA("BasePart") and child.Name ~= "Eye" then
 			local clothed = child.Name:find("Torso") or child.Name:find("Leg") or child.Name:find("Foot")
 			child.Color = clothed and shirt or skin
 		end
 	end
+end
+
+local function paint(model, color, eyeColor)
+	recolor(model, color)
 	local head = model:FindFirstChild("Head")
 	if head then
 		for _, x in ipairs({ -0.25, 0.25 }) do
 			local eye = Instance.new("Part")
 			eye.Name = "Eye"
 			eye.Size = Vector3.new(0.2, 0.2, 0.15)
-			eye.Color = Color3.fromRGB(255, 50, 40)
+			eye.Color = eyeColor
 			eye.Material = Enum.Material.Neon
 			eye.CanCollide = false
 			eye.CanQuery = false
@@ -65,10 +81,26 @@ local function paint(model, color)
 	end
 end
 
+-- The behaviour with the fewest living zombies, to keep all four in play.
+local function nextPersonality()
+	local counts = {}
+	for zombie in pairs(alive) do
+		counts[zombie.personality] = (counts[zombie.personality] or 0) + 1
+	end
+	local best = Maze.PERSONALITIES[1]
+	for _, personality in ipairs(Maze.PERSONALITIES) do
+		if (counts[personality] or 0) < (counts[best] or 0) then
+			best = personality
+		end
+	end
+	return best
+end
+
 function Zombies.spawn(parent, name, stats, position)
 	local model = createTemplate():Clone()
+	local personality = nextPersonality()
 	model.Name = name
-	paint(model, stats.color)
+	paint(model, stats.color, EYES[personality])
 	if stats.scale ~= 1 then
 		model:ScaleTo(stats.scale)
 	end
@@ -87,6 +119,9 @@ function Zombies.spawn(parent, name, stats, position)
 	root:SetNetworkOwner(nil)
 
 	local zombie = { model = model, humanoid = humanoid, root = root, stats = stats, nextAttack = 0, slowUntil = 0, stunUntil = 0 }
+	zombie.personality = personality
+	-- Each keeps its own line down the street so they do not merge into one.
+	zombie.lane = Vector3.new(math.random(-4, 4), 0, math.random(-4, 4))
 	if walkAnimation then
 		local animator = humanoid:FindFirstChildOfClass("Animator")
 		if not animator then
@@ -119,6 +154,7 @@ end
 function Zombies.killAll()
 	local dying = alive
 	alive = {}
+	clock, frightenedUntil, lastMode = 0, 0, "scatter"
 	for zombie in pairs(dying) do
 		zombie.humanoid.Health = 0
 	end
@@ -143,38 +179,99 @@ function Zombies.freeze()
 	end
 end
 
--- Moves every zombie one AI step. damagePlayer(amount) is called for each bite.
-function Zombies.update(maze, playerPosition, damagePlayer, playerHidden)
-	-- Zombies lose track of an invisible player and stand still.
-	if playerHidden then
-		Zombies.freeze()
-		return
+local function turnAround(zombie)
+	if zombie.previousCell then
+		zombie.nextCell, zombie.previousCell = zombie.previousCell, zombie.nextCell
 	end
-	local playerCell = Town.cellAt(maze.size, playerPosition)
-	local distance, nextStep = Maze.field(maze, playerCell)
+end
+
+-- Like a power pellet: zombies turn blue, double back, wander slowly and cannot bite.
+function Zombies.frighten(seconds)
+	frightenedUntil = clock + seconds
+	for zombie in pairs(alive) do
+		turnAround(zombie)
+		recolor(zombie.model, SCARED)
+		zombie.scared = true
+	end
+end
+
+function Zombies.frightened()
+	return clock < frightenedUntil
+end
+
+-- Moves every zombie one AI step. damagePlayer(amount) is called for each bite.
+-- facing is the player's look direction.
+function Zombies.update(maze, playerPosition, facing, damagePlayer, playerHidden)
 	local now = os.clock()
+	clock = clock + math.min(now - lastUpdate, 0.3)
+	lastUpdate = now
+
+	local playerCell = Town.cellAt(maze.size, playerPosition)
+	local distance = Maze.field(maze, playerCell)
+	-- Zombies cannot see an invisible player, so they head back to their corners.
+	local mode = playerHidden and "scatter" or Maze.mode(clock)
+	local switched = mode ~= lastMode
+	lastMode = mode
+
+	local alongX = math.abs(facing.X) >= math.abs(facing.Z)
+	local context = {
+		player = playerCell,
+		facingX = alongX and (facing.X >= 0 and 1 or -1) or 0,
+		facingY = not alongX and (facing.Z >= 0 and 1 or -1) or 0,
+	}
+	for zombie in pairs(alive) do
+		if zombie.personality == "chaser" then
+			context.chaser = Town.cellAt(maze.size, zombie.root.Position)
+			break
+		end
+	end
+
 	for zombie in pairs(alive) do
 		local position = zombie.root.Position
 		local cell = Town.cellAt(maze.size, position)
-		if distance[cell] <= AGGRO_CELLS or zombie.humanoid.Health < zombie.humanoid.MaxHealth then
-			zombie.chasing = true
+		if zombie.scared and clock >= frightenedUntil then
+			zombie.scared = false
+			recolor(zombie.model, zombie.stats.color)
 		end
-		local speed = zombie.stats.speed * (now < zombie.slowUntil and 0.4 or 1)
-		zombie.humanoid.WalkSpeed = now < zombie.stunUntil and 0 or speed
-		if zombie.chasing and now >= zombie.stunUntil then
-			local target = playerPosition
-			if cell ~= playerCell then
-				target = Town.center(maze.size, nextStep[cell], position.Y)
+		-- Start afresh when new, or when knocked off the street being walked.
+		if cell ~= zombie.nextCell and cell ~= zombie.previousCell then
+			zombie.nextCell, zombie.previousCell = cell, nil
+		end
+		-- Ghosts reverse whenever they switch between scattering and hunting.
+		if switched and not zombie.scared then
+			turnAround(zombie)
+		end
+
+		local waypoint = Town.center(maze.size, zombie.nextCell, position.Y) + zombie.lane
+		if Vector3.new(waypoint.X - position.X, 0, waypoint.Z - position.Z).Magnitude < 3.5 then
+			local target = nil
+			if not zombie.scared then
+				context.cell = zombie.nextCell
+				target = mode == "scatter" and Maze.corner(maze.size, zombie.personality)
+					or Maze.target(maze, zombie.personality, context)
 			end
-			zombie.humanoid:MoveTo(target)
-			setWalking(zombie, true)
-			local close = (playerPosition - position).Magnitude <= REACH * zombie.stats.scale
-			if close and distance[cell] <= 1 and now >= zombie.nextAttack then
-				zombie.nextAttack = now + 1.2
-				damagePlayer(zombie.stats.damage)
-			end
-		else
-			setWalking(zombie, false)
+			local following = Maze.nextCell(maze, zombie.nextCell, zombie.previousCell, target, math.random)
+			zombie.previousCell, zombie.nextCell = zombie.nextCell, following
+			waypoint = Town.center(maze.size, following, position.Y) + zombie.lane
+		end
+
+		local hunting = not zombie.scared and not playerHidden
+		if hunting and cell == playerCell then
+			waypoint = playerPosition
+		end
+
+		local speed = zombie.stats.speed * (now < zombie.slowUntil and 0.4 or 1) * (zombie.scared and 0.6 or 1)
+		local stunned = now < zombie.stunUntil
+		zombie.humanoid.WalkSpeed = stunned and 0 or speed
+		if not stunned then
+			zombie.humanoid:MoveTo(waypoint)
+		end
+		setWalking(zombie, not stunned)
+
+		local close = (playerPosition - position).Magnitude <= REACH * zombie.stats.scale
+		if hunting and not stunned and close and distance[cell] <= 1 and now >= zombie.nextAttack then
+			zombie.nextAttack = now + 1.2
+			damagePlayer(zombie.stats.damage)
 		end
 	end
 end

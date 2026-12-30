@@ -21,7 +21,7 @@ Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish
 
 ## Questions and rewards
 
-Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower, and **white with a red cross** for a medkit, which restores 60 health when you press **H**. Zombies freeze while you answer. You have 16 seconds. Whether you are right, wrong or too slow, the correct answer and why stay on screen until you press a key or click.
+Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower, and **white with a red cross** for a medkit, which restores 60 health when you press **H**. Zombies freeze while you answer. You have 16 seconds. Whether you are right, wrong or too slow, the correct answer and why stay on screen until you press a key or click; after a wrong pick it also says why your choice is wrong. A correct answer scares the zombies like a Pac-Man power pellet (see below).
 
 You need several correct answers in a level to unlock its trophy or button: **3** on level 1, then **4, 5, 6 and 7**. There are always exactly four crates in the maze: one medkit and three weapon or power crates. A used crate disappears and one of the same kind appears at a random spot. Questions are drawn at random from 100, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
 
@@ -32,6 +32,21 @@ A new weapon goes straight into your hand, and your weapons and power are listed
 **Powers:** Double Jump, Super Speed, Super Jump, Shield, Regeneration, Super Strength, Frost Touch, Shockwave, Vitality, Dash, Invisibility (5 seconds), Teleport (up to two streets ahead, through walls).
 
 **Zombies:** walkers, fast runners (level 2+) and tough brutes (level 3+). Fallen zombies are replaced on random streets away from you, so their numbers stay steady. Each level gives them more health, speed and damage.
+
+## How zombies move
+
+They work like the Pac-Man ghosts, choosing a street at each block and never turning back except at a dead end. Eye colour shows the behaviour:
+
+| Eyes | Behaviour when hunting |
+| --- | --- |
+| Red | Heads straight for you |
+| Pink | Aims two blocks ahead of where you face |
+| Cyan | Works with a red-eyed zombie to close in from the other side |
+| Orange | Hunts from far away, but backs off to its corner when close |
+
+They alternate between scattering to their corners (7 seconds) and hunting (20 seconds), turning round at each switch. A zombie on your block goes straight for you. While you are invisible they scatter. After a correct answer they turn blue, wander slowly and cannot bite: 7 seconds on level 1, down to 3 on level 5.
+
+Unlike the ghosts, they measure distance along the streets rather than in a straight line, because these mazes have dead ends.
 
 ## Editing
 

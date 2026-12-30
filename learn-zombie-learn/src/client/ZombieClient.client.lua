@@ -120,16 +120,16 @@ for order, ability in ipairs(abilities) do
 	ability.readyAt = 0
 end
 
-local card = panel("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -32, 0, 340), ZIndex = 5 }, gui)
-make("UISizeConstraint", { MaxSize = Vector2.new(560, 340) }, card)
+local card = panel("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -32, 0, 400), ZIndex = 5 }, gui)
+make("UISizeConstraint", { MaxSize = Vector2.new(560, 400) }, card)
 make("UIStroke", { Color = green, Thickness = 2 }, card)
 local kicker = label(card, UDim2.new(1, -150, 0, 20), UDim2.fromOffset(18, 12), green, 13)
 local countdown = label(card, UDim2.fromOffset(130, 20), UDim2.new(1, -148, 0, 12), gold, 13)
 countdown.TextXAlignment = Enum.TextXAlignment.Right
 local questionText = label(card, UDim2.new(1, -36, 0, 62), UDim2.fromOffset(18, 38), white, 18)
-local detail = label(card, UDim2.new(1, -36, 0, 180), UDim2.fromOffset(18, 100), muted, 14)
+local detail = label(card, UDim2.new(1, -36, 0, 240), UDim2.fromOffset(18, 100), muted, 14)
 detail.TextYAlignment = Enum.TextYAlignment.Top
-local continueButton = panel("TextButton", { Position = UDim2.fromOffset(18, 286), Size = UDim2.new(1, -36, 0, 40), BackgroundColor3 = darkGreen, Text = "PRESS ANY KEY OR CLICK TO CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
+local continueButton = panel("TextButton", { Position = UDim2.fromOffset(18, 346), Size = UDim2.new(1, -36, 0, 40), BackgroundColor3 = darkGreen, Text = "PRESS ANY KEY OR CLICK TO CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
 local choiceButtons = {}
 for index = 1, 3 do
 	choiceButtons[index] = panel("TextButton", { Position = UDim2.fromOffset(18, 106 + (index - 1) * 62), Size = UDim2.new(1, -36, 0, 52), BackgroundColor3 = buttonColor, TextColor3 = white, TextSize = 14, TextWrapped = true, Font = Enum.Font.GothamMedium }, card)
@@ -485,12 +485,15 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		setChoices(false)
 		countdown.Visible = false
 		detail.Visible = true
-		detail.Text = "Correct answer: " .. data.correctAnswer .. "\nWhy: " .. data.explanation
+		detail.Text = "Correct answer: " .. data.correctAnswer .. "\nWhy it is right: " .. data.explanation
 		if data.correct then
 			kicker.Text = "CORRECT!"
 			detail.Text = detail.Text .. "\n\n" .. data.message
 		else
 			kicker.Text = data.timedOut and "TIME'S UP" or "YOU GOT IT WRONG"
+			if data.whyWrong then
+				detail.Text = "You chose: " .. data.yourAnswer .. "\nWhy it is wrong: " .. data.whyWrong .. "\n\n" .. detail.Text
+			end
 		end
 		continueButton.Visible = true
 		reviewingSince = os.clock()

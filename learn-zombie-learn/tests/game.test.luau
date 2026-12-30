@@ -73,4 +73,45 @@ for number = 2, #Config.levels do
 	end
 end
 
-print("Maze, reward, weapon, level and question checks passed")
+-- Every wrong choice can be explained.
+local reasons = require("../src/server/Reasons")
+for _, question in ipairs(questions) do
+	for index, choice in ipairs(question.choices) do
+		assert(index == question.answer or reasons[choice], "No reason why this is wrong: " .. choice)
+	end
+end
+
+-- A ghost never turns back unless it is at a dead end, and hunting always reaches a still player,
+-- even in a maze with no loops.
+for seed = 1, 200 do
+	math.randomseed(seed)
+	local hunt = Maze.generate(8, random, 0)
+	local target = random(64)
+	local cell, previous = random(64), nil
+	for step = 1, 400 do
+		if cell == target then
+			break
+		end
+		local following = Maze.nextCell(hunt, cell, previous, target, random)
+		local exits = 0
+		for _ in pairs(hunt.cells[cell]) do
+			exits = exits + 1
+		end
+		assert(following ~= previous or exits == 1, "Turned back away from a dead end")
+		cell, previous = following, cell
+		assert(step < 400, "Never reached the player, seed " .. seed)
+	end
+end
+
+-- Each behaviour aims somewhere different.
+local open = Maze.generate(8, random, 100)
+local context = { player = Maze.index(8, 4, 4), cell = Maze.index(8, 8, 8), facingX = 1, facingY = 0, chaser = Maze.index(8, 3, 4) }
+assert(Maze.target(open, "chaser", context) == context.player, "Chaser heads for the player")
+assert(Maze.target(open, "ambusher", context) == Maze.index(8, 6, 4), "Ambusher aims ahead")
+assert(Maze.target(open, "flanker", context) == Maze.index(8, 7, 4), "Flanker mirrors the chaser")
+assert(Maze.target(open, "shy", context) == context.player, "Shy zombie hunts from afar")
+context.cell = context.chaser
+assert(Maze.target(open, "shy", context) == Maze.corner(8, "shy"), "Shy zombie retreats when close")
+assert(Maze.mode(0) == "scatter" and Maze.mode(10) == "chase" and Maze.mode(28) == "scatter", "Modes alternate")
+
+print("Maze, chase, reward, weapon, level and question checks passed")
