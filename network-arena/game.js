@@ -65,7 +65,7 @@
   let round = 1;
   let quizRemaining = 10;
   const matchDuration = 90;
-  const questionMarks = [30, 60, 90];
+  const questionMarks = [0, 30, 60];
   let questionIndex = 0;
   let announcementTimeout;
   let knockoutCount = 0;
@@ -210,6 +210,7 @@
         matchTimerEl.textContent = "01:30";
         running = true;
         updateHud();
+        openQuiz();
       }, 2500);
       break;
     }
@@ -400,18 +401,30 @@
         updateHud();
         quizAnswerHandler.closeQuiz();
       }
-      matchTimerEl.textContent = formatTime(matchElapsed);
+      matchTimerEl.textContent = formatTime(Math.max(0, matchDuration - matchElapsed));
     } else if (running && !quizActive) {
-      matchElapsed += dt;
+      matchElapsed = Math.min(matchDuration, matchElapsed + dt);
       challengeElapsed += dt;
       const remainingMatch = Math.max(0, matchDuration - matchElapsed);
       matchTimerEl.textContent = formatTime(remainingMatch);
+
+      if (matchElapsed >= matchDuration) {
+        endTimedMatch();
+        draw();
+        requestAnimationFrame(loop);
+        return;
+      }
 
       const nextQuestionAt = questionMarks[questionIndex];
       if (nextQuestionAt !== undefined) {
         const untilChallenge = Math.max(0, nextQuestionAt - matchElapsed);
         challengeTimerEl.textContent = formatTime(untilChallenge);
-        if (matchElapsed >= nextQuestionAt) openQuiz();
+        if (matchElapsed >= nextQuestionAt) {
+          openQuiz();
+          draw();
+          requestAnimationFrame(loop);
+          return;
+        }
       } else {
         challengeTimerEl.textContent = "DONE";
       }
@@ -452,6 +465,7 @@
     startModal.hidden = true;
     running = true;
     lastTime = performance.now();
+    openQuiz();
   });
 
   updateHud();
