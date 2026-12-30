@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080c1a">
+    <title>Orbit Typist — Solar System Defense</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Orbit Typist home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>ORBIT<span class="brand-light">TYPIST</span></span>
+        </a>
+        <div class="top-note"><span class="live-dot"></span> <span id="training-label">SOLAR SYSTEM TRAINING</span></div>
+        <button id="sound-toggle" class="icon-button" type="button" aria-label="Toggle sound" title="Toggle sound">♫ <span id="sound-label">SOUND ON</span></button>
+      </header>
+
+      <section class="intro">
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> MISSION CONTROL <span class="eyebrow-line"></span></p>
+          <h1><span id="title-lead" class="title-lead">Save the</span> <span id="title-accent">solar system.</span></h1>
+          <p id="topic-subtitle" class="subtitle">Race through the waves, then take a five-question solar system quiz. Correct answers earn the biggest score bonus.</p>
+        </div>
+        <div class="mission-stamp" aria-label="Mission 01: Planetary defense">
+          <span>MISSION</span><strong>01</strong><small id="mission-name">PLANETARY<br>DEFENSE</small>
+        </div>
+      </section>
+
+      <nav class="topic-tabs" role="tablist" aria-label="Choose a learning topic">
+        <button class="topic-tab selected" type="button" role="tab" aria-selected="true" data-topic="solar">SOLAR SYSTEM</button>
+        <button class="topic-tab" type="button" role="tab" aria-selected="false" data-topic="fpga">FPGA BASICS</button>
+        <button class="topic-tab" type="button" role="tab" aria-selected="false" data-topic="network">NETWORKING</button>
+      </nav>
+
+      <section class="game-shell" aria-label="Solar system typing game">
+        <div class="hud">
+          <div class="hud-item score-item"><span class="hud-label">SCORE</span><strong id="score">0000</strong></div>
+          <div class="hud-item"><span class="hud-label">STREAK</span><strong><span id="streak">0</span><span class="hud-unit">×</span></strong></div>
+          <div class="hud-item"><span class="hud-label">WAVE</span><strong id="wave">01</strong></div>
+          <div class="hud-item timer-item"><span class="hud-label">TIME</span><strong id="time">01:00</strong></div>
+          <div class="hud-item lives-item"><span id="life-label" class="hud-label">EARTH SHIELDS</span><strong id="lives" aria-label="3 shields">◆ ◆ ◆</strong></div>
+          <button id="pause-button" class="pause-button" type="button" disabled><span aria-hidden="true">Ⅱ</span> PAUSE</button>
+        </div>
+        <div class="arena-wrap">
+          <canvas id="arena" aria-label="Asteroids approaching Earth"></canvas>
+          <div class="arena-vignette" aria-hidden="true"></div>
+          <div class="arena-label"><span id="arena-symbol" class="tiny-orbit">◎</span> <span id="arena-name">INNER SOLAR SYSTEM</span> <span id="arena-sector" class="arena-coords">SECTOR 03 / 08</span></div>
+          <div id="overlay" class="overlay">
+            <div class="overlay-card">
+              <div id="overlay-icon" class="overlay-icon" aria-hidden="true">✦</div>
+              <p id="overlay-kicker" class="overlay-kicker">INCOMING TRANSMISSION</p>
+              <h2 id="overlay-title">Ready, space cadet?</h2>
+              <p id="overlay-copy">Start with 60 seconds; each cleared asteroid adds one. Then answer five questions for +250 points per correct answer.</p>
+              <button id="start-button" class="start-button" type="button"><span>START MISSION</span><span aria-hidden="true">↗</span></button>
+              <p class="key-hint"><kbd>TYPE</kbd> target words <span>·</span> <kbd>ENTER</kbd> continue after facts</p>
+              <div id="quiz-panel" class="quiz-panel" hidden>
+                <p id="quiz-progress" class="quiz-progress"></p>
+                <h2 id="quiz-question"></h2>
+                <div id="quiz-options" class="quiz-options"></div>
+                <p id="quiz-feedback" class="quiz-feedback" aria-live="polite"></p>
+                <button id="quiz-next" class="start-button" type="button" disabled>CHOOSE AN ANSWER <span aria-hidden="true">↗</span></button>
+              </div>
+            </div>
+          </div>
+          <div id="fact-card" class="fact-card" aria-live="polite">
+            <span class="fact-icon" aria-hidden="true">✧</span>
+            <div class="fact-content">
+              <span id="fact-kicker" class="fact-kicker">COSMIC FACT · PRESS ENTER TO CONTINUE</span>
+              <p id="fact-text"></p>
+              <button id="fact-continue" class="fact-continue" type="button">CONTINUE MISSION <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="typing-bar">
+          <span class="typing-prompt"><span class="typing-dot"></span> TARGET LOCK</span>
+          <label class="typing-input-wrap" for="typing-input">
+            <span class="input-caret" aria-hidden="true">›</span>
+            <input id="typing-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Type a target word..." disabled aria-label="Type the word on a target">
+            <span id="typing-status" class="typing-status">AWAITING MISSION</span>
+          </label>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div><span class="footer-orbit">◉</span> <span id="footer-left">ONE WORD AT A TIME. ONE PLANET AT A TIME.</span></div>
+        <div class="footer-right"><span id="footer-right">A LITTLE PRACTICE. A LOT OF SPACE.</span> <span>✦</span></div>
+      </footer>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
