@@ -59,19 +59,24 @@ local function label(parent, size, position, color, textSize)
 	}, parent)
 end
 
-local header = panel("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(1, -24, 0, 70), BackgroundTransparency = 0.1 }, gui)
-make("UISizeConstraint", { MaxSize = Vector2.new(620, 70) }, header)
-local title = label(header, UDim2.new(1, -150, 0, 18), UDim2.fromOffset(14, 7), green, 13)
+-- A small see-through readout in the top-right corner keeps the view of the town clear.
+local hud = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(230, 128), BackgroundTransparency = 1 }, gui)
+local function hudLabel(y, height, color, textSize)
+	local object = label(hud, UDim2.new(1, 0, 0, height), UDim2.fromOffset(0, y), color, textSize)
+	object.TextXAlignment = Enum.TextXAlignment.Right
+	object.TextStrokeTransparency = 0.3
+	return object
+end
+local title = hudLabel(0, 14, green, 11)
 title.Text = "LEARN ZOMBIE LEARN"
-local message = label(header, UDim2.new(1, -150, 0, 22), UDim2.fromOffset(14, 26), white, 18)
+local message = hudLabel(16, 34, white, 14)
 message.Text = "Loading the town..."
-local objective = label(header, UDim2.new(1, -28, 0, 16), UDim2.fromOffset(14, 49), muted, 12)
-local zombieCount = label(header, UDim2.fromOffset(130, 30), UDim2.new(1, -144, 0, 12), red, 14)
-zombieCount.TextXAlignment = Enum.TextXAlignment.Right
+local objective = hudLabel(52, 40, muted, 11)
+local zombieCount = hudLabel(94, 14, red, 11)
 
-local healthTrack = panel("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 84), Size = UDim2.fromOffset(300, 18) }, gui)
+local healthTrack = panel("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 112), Size = UDim2.fromOffset(160, 14) }, hud)
 local healthFill = panel("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = green }, healthTrack)
-local healthText = label(healthTrack, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), white, 11)
+local healthText = label(healthTrack, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), white, 10)
 healthText.TextXAlignment = Enum.TextXAlignment.Center
 healthText.TextStrokeTransparency = 0.4
 healthText.ZIndex = 2
@@ -439,7 +444,7 @@ end)
 
 gameEvent.OnClientEvent:Connect(function(kind, data)
 	if kind == "status" then
-		title.Text = string.format("LEARN ZOMBIE LEARN  •  LEVEL %d: %s", data.level, string.upper(data.name))
+		title.Text = string.format("LEVEL %d: %s", data.level, string.upper(data.name))
 		message.Text = data.message
 		objective.Text = data.objective
 		zombieCount.Text = "ZOMBIES: " .. data.zombies

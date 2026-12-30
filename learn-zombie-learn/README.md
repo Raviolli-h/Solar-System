@@ -27,7 +27,7 @@ Each level starts with a question for a weapon. Glowing crates in the maze ask m
 
 You need several correct answers in a level to unlock its trophy or button: **3** on level 1, then **4, 5, 6 and 7**. There are always exactly four crates in the maze: one medkit and three weapon or power crates. A used crate disappears and one of the same kind appears at a random spot. Questions are drawn at random from 100, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
 
-A new weapon goes straight into your hand, and your weapons and power are listed at the bottom of the screen. You can carry **two weapons** and **one power**: a third weapon pushes out your oldest one (the other moves to slot 1 and the new one takes slot 2), and a new power replaces your current one. Clearing a level removes all weapons, powers and medkits, so each level starts from scratch. After being defeated you keep them, and the current level restarts with a new maze.
+A new weapon goes straight into your hand, and your weapons and power are listed at the bottom of the screen. You can carry **two weapons** and **one power**: a third weapon pushes out your oldest one (the other moves to slot 1 and the new one takes slot 2), and a new power replaces your current one. Clearing a level or being defeated removes all weapons, powers and medkits, so every attempt starts from scratch. After a defeat, the current level restarts with a new maze.
 
 **Weapons:** Baseball Bat, Sword, Battle Axe, Spear, War Hammer, Katana, Scythe, Laser Saber, Blaster.
 

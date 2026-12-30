@@ -688,7 +688,9 @@ while true do
 	else
 		Zombies.freeze()
 		local previous = hero and hero.Character
-		status("THE ZOMBIES GOT YOU!", "You keep your weapons and powers. Restarting...")
+		status("THE ZOMBIES GOT YOU!", "Your weapons, powers and medkits are gone. Restarting...")
+		resetInventory()
+		sendInventory()
 		-- Wait for the respawned character before rebuilding the level.
 		while hero and (hero.Character == previous or not body()) do
 			task.wait(0.2)
