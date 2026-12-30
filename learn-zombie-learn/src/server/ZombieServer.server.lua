@@ -11,6 +11,9 @@ local Weapons = require(script.Parent.Weapons)
 local Zombies = require(script.Parent.Zombies)
 local questions = require(script.Parent.Questions)
 local reasons = require(script.Parent.Reasons)
+local fpgaQuestions = require(script.Parent.FpgaQuestions)
+local Lobby = require(script.Parent.Lobby)
+local banks = { networking = questions, fpga = fpgaQuestions }
 
 local remotes = Instance.new("Folder")
 remotes.Name = "ZombieRemotes"
@@ -45,6 +48,9 @@ local nextAttack = 0
 local readyAt = {}
 local hiddenUntil = 0
 local hiddenParts = {}
+-- The chosen topic, or nil while the player is in the lobby.
+local topic = nil
+local wantsLobby = false
 
 local function has(power)
 	return table.find(powers, power) ~= nil
@@ -353,7 +359,7 @@ end
 local function drawQuestion()
 	-- No question repeats until every one has been asked.
 	if #deck == 0 then
-		deck = Config.shuffle(table.clone(questions), math.random)
+		deck = Config.shuffle(table.clone(banks[topic]), math.random)
 	end
 	return Config.shuffleChoices(table.remove(deck), math.random)
 end
@@ -436,7 +442,7 @@ local function askQuestion(kind)
 			.. "\nThe zombies will be scared of you for " .. scare .. " seconds!"
 	elseif current.choice then
 		result.yourAnswer = question.choices[current.choice]
-		result.whyWrong = reasons[result.yourAnswer]
+		result.whyWrong = question.reasons and question.reasons[result.yourAnswer] or reasons[result.yourAnswer]
 	end
 	send("answer", result)
 	sendInventory()
@@ -467,6 +473,8 @@ action.OnServerEvent:Connect(function(player, kind, id, choice)
 		teleport()
 	elseif kind == "medkit" then
 		useMedkit()
+	elseif kind == "lobby" then
+		wantsLobby = topic ~= nil
 	elseif activeQuestion and id == activeQuestion.id then
 		if kind == "continue" and activeQuestion.closed then
 			activeQuestion.continued = true
@@ -550,10 +558,11 @@ local function waitForBody()
 	end
 end
 
--- Returns true when the level is cleared and false when the player is defeated.
+-- Returns "cleared", "defeated" or "lobby".
 local function playLevel()
 	local settings = Config.levels[levelNumber]
 	phase = "loading"
+	wantsLobby = false
 	correctAnswers = 0
 	Zombies.killAll()
 	if level then
@@ -566,7 +575,7 @@ local function playLevel()
 	send("resetCooldowns")
 	local start = 1
 	local goal = Maze.hiddenGoal(maze, start, math.random)
-	level, walls = Town.build(maze)
+	level, walls = Town.build(maze, topic)
 	local goalPosition = Town.center(settings.size, goal)
 	Town.goal(level, goalPosition, settings.goal)
 
@@ -596,20 +605,25 @@ local function playLevel()
 		task.wait(1)
 	end
 	sendInventory()
-	askQuestion("weapon")
+	if not wantsLobby then
+		askQuestion("weapon")
+	end
 
 	local nextRegen = os.clock()
 	while true do
 		task.wait(0.15)
+		if wantsLobby then
+			return "lobby"
+		end
 		local _, currentHumanoid, currentRoot = body()
 		if not currentRoot or currentHumanoid ~= humanoid then
-			return false
+			return "defeated"
 		end
 		local position = currentRoot.Position
 		local toGoal = position - goalPosition
 		local atGoal = Vector3.new(toGoal.X, 0, toGoal.Z).Magnitude < 6
 		if atGoal and correctAnswers >= settings.correct then
-			return true
+			return "cleared"
 		end
 		for index, crate in ipairs(crates) do
 			local offset = position - crate.position
@@ -664,13 +678,53 @@ local function resetInventory()
 	removeTools()
 end
 
+-- Waits in the office until the player walks up to a topic's door.
+local function enterLobby()
+	phase = "lobby"
+	Zombies.killAll()
+	if level then
+		level:Destroy()
+	end
+	local doors, start
+	level, doors, start = Lobby.build()
+	resetInventory()
+	send("resetCooldowns")
+	local placed = nil
+	while true do
+		local character, humanoid, root = body()
+		if character and placed ~= character then
+			task.wait(0.5)
+			placed = character
+			root.Anchored = false
+			character:PivotTo(start)
+			applyPowers()
+			humanoid.Health = humanoid.MaxHealth
+			sendInventory()
+			send("lobby")
+		elseif character then
+			local chosen = Lobby.doorAt(doors, root.Position)
+			if chosen then
+				return chosen
+			end
+		end
+		task.wait(0.15)
+	end
+end
+
 while true do
 	while not hero do
 		task.wait(0.5)
 	end
-	local cleared = playLevel()
+	if not topic then
+		topic = enterLobby()
+		levelNumber = 1
+		deck = {}
+	end
+	local outcome = playLevel()
 	phase = "between"
-	if cleared then
+	if outcome == "lobby" then
+		topic = nil
+	elseif outcome == "cleared" then
 		local _, _, root = body()
 		if root then
 			root.Anchored = true
@@ -681,10 +735,15 @@ while true do
 		resetInventory()
 		sendInventory()
 		for seconds = 6, 1, -1 do
-			status(final and "YOU SAVED THE TOWN!" or "LEVEL CLEARED!", "All the zombies are down. Next in " .. seconds .. " - your items reset")
+			status(final and "YOU SAVED THE TOWN!" or "LEVEL CLEARED!",
+				"All the zombies are down. " .. (final and "Back to the office in " or "Next in ") .. seconds .. " - your items reset")
 			task.wait(1)
 		end
-		levelNumber = final and 1 or levelNumber + 1
+		if final then
+			topic = nil
+		else
+			levelNumber = levelNumber + 1
+		end
 	else
 		Zombies.freeze()
 		local previous = hero and hero.Character

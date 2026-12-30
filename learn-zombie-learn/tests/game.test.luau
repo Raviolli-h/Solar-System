@@ -73,6 +73,20 @@ for number = 2, #Config.levels do
 	end
 end
 
+-- The VHDL bank is complete, distinct, and explains every wrong choice.
+local fpga = require("../src/server/FpgaQuestions")
+assert(#fpga >= 50, "Expected at least 50 FPGA questions, got " .. #fpga)
+for index, question in ipairs(fpga) do
+	assert(#question.choices == 3 and #question.explanation > 0 and not seen[question.question], "Bad FPGA question " .. index)
+	seen[question.question] = true
+	local shuffled = Config.shuffleChoices(question, random)
+	assert(shuffled.choices[shuffled.answer] == question.choices[1], "Shuffle lost the answer " .. index)
+	for choice = 2, 3 do
+		assert(question.choices[choice] ~= question.choices[1] and shuffled.reasons[question.choices[choice]], "Missing reason in FPGA question " .. index)
+	end
+	assert(question.choices[2] ~= question.choices[3], "Repeated choice in FPGA question " .. index)
+end
+
 -- Every wrong choice can be explained.
 local reasons = require("../src/server/Reasons")
 for _, question in ipairs(questions) do

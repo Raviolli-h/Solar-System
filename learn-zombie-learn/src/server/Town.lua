@@ -1,5 +1,6 @@
 -- Builds the street maze: houses, hedges and brick walls around asphalt streets.
 local Maze = require(script.Parent.Maze)
+local Posters = require(script.Parent.Posters)
 
 local Town = {}
 
@@ -97,8 +98,29 @@ local function lamp(folder, position)
 	light.Parent = bulb
 end
 
+-- A plain wall carrying a hint poster on both sides.
+local function posterWall(folder, base, length, topic, number)
+	local accent = topic == "fpga" and rgb(36, 92, 62) or rgb(44, 66, 104)
+	part(folder, "PosterWall", Vector3.new(length, HEIGHT, THICKNESS - 3), base * CFrame.new(0, HEIGHT / 2, 0), accent)
+	local face = (THICKNESS - 3) / 2 + 0.2
+	Posters.hang(folder, topic, number, base * CFrame.new(0, 5.4, -face))
+	Posters.hang(folder, topic, number + 1, base * CFrame.new(0, 5.4, face) * CFrame.Angles(0, math.pi, 0))
+end
+
+-- A large flat microchip set into the ground of an FPGA street.
+local function groundChip(folder, center)
+	decoration(folder, "ChipBody", Vector3.new(8, 0.16, 8), CFrame.new(center + Vector3.new(0, 0.1, 0)), rgb(22, 24, 28))
+	decoration(folder, "ChipDot", Vector3.new(1, 0.18, 1), CFrame.new(center + Vector3.new(-2.5, 0.12, -2.5)), rgb(200, 205, 210))
+	for offset = -3, 3, 1.5 do
+		for _, side in ipairs({ -4.8, 4.8 }) do
+			decoration(folder, "ChipPin", Vector3.new(1.6, 0.18, 0.5), CFrame.new(center + Vector3.new(side, 0.1, offset)), rgb(232, 190, 90), Enum.Material.Metal)
+			decoration(folder, "ChipPin", Vector3.new(0.5, 0.18, 1.6), CFrame.new(center + Vector3.new(offset, 0.1, side)), rgb(232, 190, 90), Enum.Material.Metal)
+		end
+	end
+end
+
 -- Returns the level folder and the folder holding solid walls, used to block attacks.
-function Town.build(maze)
+function Town.build(maze, topic)
 	local size = maze.size
 	local level = Instance.new("Folder")
 	level.Name = "ZombieTown"
@@ -107,21 +129,38 @@ function Town.build(maze)
 	walls.Parent = level
 
 	local span = size * CELL
-	part(level, "Ground", Vector3.new(span + 40, 2, span + 40), CFrame.new(span / 2, -1, span / 2), rgb(70, 72, 78), Enum.Material.Asphalt)
+	local circuit = topic == "fpga"
+	part(level, "Ground", Vector3.new(span + 40, 2, span + 40), CFrame.new(span / 2, -1, span / 2), circuit and rgb(22, 66, 46) or rgb(70, 72, 78), circuit and Enum.Material.SmoothPlastic or Enum.Material.Asphalt)
 	for index = 1, size * size do
 		local center = Town.center(size, index, 0.06)
 		for offset = -6, 6, 6 do
-			decoration(level, "RoadLine", Vector3.new(0.5, 0.1, 2.5), CFrame.new(center + Vector3.new(0, 0, offset)), rgb(232, 200, 90))
+			-- Road paint, or copper traces on the circuit board.
+			decoration(level, "RoadLine", Vector3.new(0.5, 0.1, circuit and 6 or 2.5), CFrame.new(center + Vector3.new(0, 0, offset)), rgb(232, 200, 90), circuit and Enum.Material.Metal or nil)
+		end
+		if circuit then
+			for _, x in ipairs({ -7, 7 }) do
+				decoration(level, "Trace", Vector3.new(0.3, 0.1, CELL), CFrame.new(center + Vector3.new(x, 0, 0)), rgb(184, 138, 70), Enum.Material.Metal)
+			end
+			if index % 3 == 2 then
+				groundChip(level, center)
+			end
 		end
 	end
 
+	local segments = 0
+	local posters = 0
 	local corners = {}
 	local cornerList = {}
 	local function segment(x, z, vertical)
 		local base = CFrame.new(x, 0, z) * CFrame.Angles(0, vertical and math.pi / 2 or 0, 0)
 		local length = CELL - THICKNESS
 		local style = math.random(10)
-		if style <= 7 then
+		segments = segments + 1
+		-- Every fourth wall is a hint board, so each topic's posters all turn up.
+		if segments % 4 == 0 then
+			posterWall(walls, base, length, topic, posters * 2 + 1)
+			posters = posters + 1
+		elseif style <= 7 then
 			house(walls, base, length)
 		elseif style <= 8 then
 			hedge(walls, base, length)

@@ -6,6 +6,13 @@ A single-player Roblox zombie game that teaches networking. Explore a large maze
 
 Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish it, set the server size to 1; only the first player controls the game.
 
+You start in an office lobby. Walk up to a door to choose your topic:
+
+- **Networking** (blue door): 100 questions.
+- **FPGA / VHDL** (green door): VHDL, flip-flops, LUTs, timing and state machines.
+
+Each topic has hint posters on the maze walls, and the FPGA streets are a circuit board with giant chips. Press **L** twice to go back to the office. Finishing level 5 also returns you there.
+
 ## Controls
 
 | Action | Control |
@@ -25,7 +32,7 @@ Answer with keys **1**, **2** or **3**, or click a choice.
 
 Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower, and **white with a red cross** for a medkit, which restores 60 health when you press **H**. Zombies freeze while you answer. You have 16 seconds. Whether you are right, wrong or too slow, the correct answer and why stay on screen until you press a key or click; after a wrong pick it also says why your choice is wrong. A correct answer scares the zombies like a Pac-Man power pellet (see below).
 
-You need several correct answers in a level to unlock its trophy or button: **3** on level 1, then **4, 5, 6 and 7**. There are always exactly four crates in the maze: one medkit and three weapon or power crates. A used crate disappears and one of the same kind appears at a random spot. Questions are drawn at random from 100, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
+You need several correct answers in a level to unlock its trophy or button: **3** on level 1, then **4, 5, 6 and 7**. There are always exactly four crates in the maze: one medkit and three weapon or power crates. A used crate disappears and one of the same kind appears at a random spot. Questions are drawn at random from the chosen topic, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
 
 A new weapon goes straight into your hand, and your weapons and power are listed at the bottom of the screen. You can carry **two weapons** and **one power**: a third weapon pushes out your oldest one (the other moves to slot 1 and the new one takes slot 2), and a new power replaces your current one. Clearing a level or being defeated removes all weapons, powers and medkits, so every attempt starts from scratch. After a defeat, the current level restarts with a new maze.
 
@@ -52,7 +59,7 @@ Unlike the ghosts, they measure distance along the streets rather than in a stra
 
 ## Editing
 
-Balance and levels are in `src/shared/Config.lua`; questions are in `src/server/Questions.lua`. Rebuild with [Rojo](https://rojo.space/):
+Balance and levels are in `src/shared/Config.lua`; questions are in `src/server/Questions.lua` and `src/server/FpgaQuestions.lua`, and posters are in `src/server/Posters.lua`. Rebuild with [Rojo](https://rojo.space/):
 
 ```sh
 rojo build default.project.json -o LearnZombieLearn.rbxl

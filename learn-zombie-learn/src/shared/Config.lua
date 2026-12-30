@@ -104,6 +104,7 @@ function Config.shuffleChoices(question, random)
 		choices = choices,
 		answer = table.find(choices, question.choices[question.answer]),
 		explanation = question.explanation,
+		reasons = question.reasons,
 	}
 end
 

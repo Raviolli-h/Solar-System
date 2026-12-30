@@ -306,6 +306,32 @@ for slot = 0, Config.MAX_WEAPONS do
 	end)
 end
 attackButton.Activated:Connect(attack)
+
+-- Leaving a level loses its progress, so it takes two presses.
+local officeLabel = "L  •  BACK TO OFFICE"
+local officeButton = panel("TextButton", { Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 132), Size = UDim2.fromOffset(170, 20), BackgroundTransparency = 0.35, Text = officeLabel, TextColor3 = white, TextSize = 10, Font = Enum.Font.GothamBold }, hud)
+local confirmUntil = 0
+local function leaveLevel()
+	if not officeButton.Visible or card.Visible then
+		return
+	end
+	if os.clock() < confirmUntil then
+		confirmUntil = 0
+		officeButton.Text = officeLabel
+		playerAction:FireServer("lobby")
+		return
+	end
+	local deadline = os.clock() + 3
+	confirmUntil = deadline
+	officeButton.Text = "PRESS AGAIN TO LEAVE"
+	task.delay(3, function()
+		if confirmUntil == deadline then
+			officeButton.Text = officeLabel
+		end
+	end)
+end
+officeButton.Activated:Connect(leaveLevel)
+
 for _, ability in ipairs(abilities) do
 	ability.button.Activated:Connect(function()
 		useAbility(ability)
@@ -343,6 +369,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		attack()
 	elseif input.KeyCode == Enum.KeyCode.Zero then
 		equip(0)
+	elseif input.KeyCode == Enum.KeyCode.L then
+		leaveLevel()
 	else
 		local slot = table.find(numberKeys, input.KeyCode)
 		if slot then
@@ -444,10 +472,23 @@ end)
 
 gameEvent.OnClientEvent:Connect(function(kind, data)
 	if kind == "status" then
-		title.Text = string.format("LEVEL %d: %s", data.level, string.upper(data.name))
+		title.Text = data.level and string.format("LEVEL %d: %s", data.level, string.upper(data.name)) or data.name
 		message.Text = data.message
 		objective.Text = data.objective
-		zombieCount.Text = "ZOMBIES: " .. data.zombies
+		zombieCount.Text = data.zombies and ("ZOMBIES: " .. data.zombies) or ""
+		officeButton.Visible = data.level ~= nil
+	elseif kind == "lobby" then
+		-- Look from behind the player towards the doors.
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 7, -16), root.Position + Vector3.new(0, 2, 10))
+		end
+		title.Text = "THE OFFICE"
+		message.Text = "Pick a topic"
+		objective.Text = "Walk up to a door: Networking or FPGA / VHDL"
+		zombieCount.Text = ""
+		officeButton.Visible = false
 	elseif kind == "inventory" then
 		heldWeapons = data.weapons
 		for slot = 1, Config.MAX_WEAPONS do
