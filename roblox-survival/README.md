@@ -6,13 +6,13 @@ Players respawn and keep earned weapons until all three questions are complete. 
 
 ## Open in Roblox Studio
 
-Open `NetworkSurvival-Timed.rbxl` in Roblox Studio and click **Play** to try solo practice. For multiplayer, select **Server & Clients** with at least two clients in the **Test** tab, then start the test. Publish the experience when ready. The older place files are previous versions.
+Open `NetworkSurvival-Combat.rbxl` in Roblox Studio and click **Play** to try solo practice. For multiplayer, select **Server & Clients** with at least two clients in the **Test** tab, then start the test. Publish the experience when ready. The older place files are previous versions.
 
 The server creates the arena, lobby, remotes, and tools at runtime. The included place is not a published Roblox experience.
 
 ## Editing the source
 
-To rebuild the included place after editing the scripts, install [Rojo](https://rojo.space/) and run `rojo build default.project.json -o NetworkSurvival-Timed.rbxl` from this folder. Alternatively, use the Rojo Studio plugin to sync the project, or set it up manually:
+To rebuild the included place after editing the scripts, install [Rojo](https://rojo.space/) and run `rojo build default.project.json -o NetworkSurvival-Combat.rbxl` from this folder. Alternatively, use the Rojo Studio plugin to sync the project, or set it up manually:
 
 1. Create a new **Baseplate** experience in Roblox Studio.
 2. In Explorer, create a **Folder** named `NetworkSurvival` inside `ServerScriptService`.
@@ -24,9 +24,12 @@ To rebuild the included place after editing the scripts, install [Rojo](https://
 ## Controls
 
 - Move and jump using Roblox's standard controls.
-- Equip **Fists** or an earned weapon from the backpack; click/tap or use the normal tool control to attack.
+- Press **Q** to punch, even while holding a weapon. On touch devices, use the **Punch** button.
+- Press **1**, **2**, or **3** to equip an earned weapon, then click/tap to attack. The bottom buttons can also be used to select fists or weapons.
+- Your health appears under the match status; other players' health appears above their characters.
 - Choose an answer using the on-screen buttons. Questions are timed independently for each round.
 
 Answers and combat damage are checked on the server. Adjust the round timings and weapon values in `SurvivalServer.server.lua`, and edit the question bank in `Questions.lua`.
 
 To check the question bank with the [Luau CLI](https://github.com/luau-lang/luau), run `luau tests/questions.test.luau` from this folder.
+To test server combat with mocked Roblox objects, install Node.js and the Luau CLI, then run `node tests/combat.test.cjs`.

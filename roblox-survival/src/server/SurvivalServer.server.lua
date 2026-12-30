@@ -169,13 +169,14 @@ local function clearTools(container)
 	end
 end
 
-local function createTool(definition)
+local function createTool(definition, slot)
 	local tool = Instance.new("Tool")
 	tool.Name = definition.name
 	tool.ToolTip = "Equip and click or tap to attack"
 	tool.CanBeDropped = false
 	tool.RequiresHandle = definition ~= fists
 	tool:SetAttribute("SurvivalTool", true)
+	tool:SetAttribute("WeaponSlot", slot)
 	if definition ~= fists then
 		local handle = Instance.new("Part")
 		handle.Name = "Handle"
@@ -198,9 +199,9 @@ local function giveLoadout(player)
 	end
 	clearTools(backpack)
 	clearTools(character)
-	createTool(fists).Parent = backpack
-	for _, weapon in ipairs(state.weapons) do
-		createTool(weapon).Parent = backpack
+	createTool(fists, 0).Parent = backpack
+	for slot, weapon in ipairs(state.weapons) do
+		createTool(weapon, slot).Parent = backpack
 	end
 end
 
@@ -239,6 +240,8 @@ local function setupPlayer(player)
 			warn("Character has no humanoid: " .. player.Name)
 			return
 		end
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+		humanoid.HealthDisplayDistance = 100
 		humanoid.Died:Connect(function()
 			local state = participants[player]
 			if state and state.alive and phase == "sudden" then
@@ -259,7 +262,7 @@ for _, player in ipairs(Players:GetPlayers()) do
 	setupPlayer(player)
 end
 
-local function attack(player)
+local function attack(player, isPunch)
 	local state = participants[player]
 	local character = player.Character
 	if not state or not state.alive or not character or (phase ~= "quiz" and phase ~= "fight" and phase ~= "sudden") then
@@ -267,18 +270,22 @@ local function attack(player)
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
-	local tool = character:FindFirstChildOfClass("Tool")
-	if not humanoid or humanoid.Health <= 0 or not root or not tool or not tool:GetAttribute("SurvivalTool") then
+	if not humanoid or humanoid.Health <= 0 or not root then
 		return
 	end
-	local definition = nil
-	if tool.Name == fists.name then
-		definition = fists
-	else
-		for _, weapon in ipairs(state.weapons) do
-			if weapon.name == tool.Name then
-				definition = weapon
-				break
+	local definition = fists
+	if not isPunch then
+		local tool = character:FindFirstChildOfClass("Tool")
+		if not tool or not tool:GetAttribute("SurvivalTool") then
+			return
+		end
+		if tool.Name ~= fists.name then
+			definition = nil
+			for _, weapon in ipairs(state.weapons) do
+				if weapon.name == tool.Name then
+					definition = weapon
+					break
+				end
 			end
 		end
 	end
@@ -290,6 +297,7 @@ local function attack(player)
 		return
 	end
 	lastAttack[player] = now
+	event:FireAllClients("swing", player)
 
 	local closest, closestDistance = nil, definition.range
 	for target, targetState in pairs(participants) do
@@ -323,8 +331,8 @@ local function attack(player)
 end
 
 action.OnServerEvent:Connect(function(player, kind, id, choice)
-	if kind == "attack" then
-		attack(player)
+	if kind == "attack" or kind == "punch" then
+		attack(player, kind == "punch")
 		return
 	end
 	if kind ~= "answer" or not activeQuestion or id ~= activeQuestion.id then

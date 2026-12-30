@@ -1,6 +1,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("SurvivalRemotes")
@@ -12,6 +15,7 @@ gui.Name = "NetworkSurvivalUI"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
 gui.Parent = player:WaitForChild("PlayerGui")
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 
 local function make(className, properties, parent)
 	local object = Instance.new(className)
@@ -62,18 +66,76 @@ local status = label(header, "CONNECTING...", UDim2.new(1, -105, 0, 25), UDim2.n
 local timer = label(header, "", UDim2.new(0, 80, 0, 30), UDim2.new(1, -94, 0, 20), gold, 22)
 timer.TextXAlignment = Enum.TextXAlignment.Right
 
+local healthPanel = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 86),
+	Size = UDim2.new(1, -24, 0, 43),
+	BackgroundColor3 = Color3.fromRGB(12, 21, 39),
+	BackgroundTransparency = 0.08,
+	BorderSizePixel = 0,
+}, gui)
+make("UISizeConstraint", { MaxSize = Vector2.new(320, 43) }, healthPanel)
+round(healthPanel, 7)
+label(healthPanel, "HEALTH", UDim2.new(0.5, 0, 0, 16), UDim2.fromOffset(10, 4), muted, 10)
+local healthText = label(healthPanel, "-- / --", UDim2.new(0.5, -10, 0, 16), UDim2.new(0.5, 0, 0, 4), white, 10)
+healthText.Name = "HealthText"
+healthText.TextXAlignment = Enum.TextXAlignment.Right
+local healthTrack = make("Frame", {
+	Size = UDim2.new(1, -20, 0, 9),
+	Position = UDim2.fromOffset(10, 25),
+	BackgroundColor3 = Color3.fromRGB(44, 54, 72),
+	BorderSizePixel = 0,
+}, healthPanel)
+round(healthTrack, 4)
+local healthFill = make("Frame", {
+	Name = "HealthFill",
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = cyan,
+	BorderSizePixel = 0,
+}, healthTrack)
+round(healthFill, 4)
+
 local footer = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -86),
-	Size = UDim2.new(1, -24, 0, 32),
+	Position = UDim2.new(0.5, 0, 1, -12),
+	Size = UDim2.new(1, -24, 0, 58),
 	BackgroundColor3 = Color3.fromRGB(12, 21, 39),
 	BackgroundTransparency = 0.12,
 	BorderSizePixel = 0,
 }, gui)
-make("UISizeConstraint", { MaxSize = Vector2.new(600, 32) }, footer)
+make("UISizeConstraint", { MaxSize = Vector2.new(760, 58) }, footer)
 round(footer, 7)
-local hint = label(footer, "EQUIP FISTS OR A WEAPON  •  CLICK / TAP TO ATTACK", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), muted, 11)
-hint.TextXAlignment = Enum.TextXAlignment.Center
+make("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, footer)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, footer)
+local slotButtons = {}
+for slot = 0, 3 do
+	local button = make("TextButton", {
+		Name = "WeaponSlot" .. slot,
+		LayoutOrder = slot,
+		Size = UDim2.new(0.2, -4, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(28, 43, 66),
+		BorderSizePixel = 0,
+		Text = slot == 0 and "FISTS" or (slot .. "  EMPTY"),
+		TextColor3 = muted,
+		TextSize = 11,
+		TextWrapped = true,
+		Font = Enum.Font.GothamBold,
+	}, footer)
+	round(button, 6)
+	slotButtons[slot] = button
+end
+local punchButton = make("TextButton", {
+	Name = "PunchButton",
+	LayoutOrder = 4,
+	Size = UDim2.new(0.2, -4, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(28, 90, 106),
+	BorderSizePixel = 0,
+	Text = "Q\nPUNCH",
+	TextColor3 = white,
+	TextSize = 12,
+	Font = Enum.Font.GothamBold,
+}, footer)
+round(punchButton, 6)
 
 local card = make("Frame", {
 	Name = "QuestionCard",
@@ -184,6 +246,34 @@ for index, button in ipairs(buttons) do
 	end)
 end
 
+local activeSwings = {}
+local function playSwing(attacker)
+	local character = attacker and attacker.Character
+	local torso = character and (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
+	local shoulder = torso and (torso:FindFirstChild("RightShoulder") or torso:FindFirstChild("Right Shoulder"))
+	if not shoulder or not shoulder:IsA("Motor6D") then
+		return
+	end
+	if activeSwings[shoulder] then
+		activeSwings[shoulder]:Disconnect()
+	end
+	local started = os.clock()
+	local connection
+	connection = RunService.PreSimulation:Connect(function()
+		local elapsed = os.clock() - started
+		if elapsed >= 0.3 or not shoulder.Parent then
+			connection:Disconnect()
+			activeSwings[shoulder] = nil
+			if shoulder.Parent then
+				shoulder.Transform = CFrame.identity
+			end
+			return
+		end
+		shoulder.Transform = CFrame.Angles(-math.sin(elapsed / 0.3 * math.pi) * math.rad(80), 0, 0)
+	end)
+	activeSwings[shoulder] = connection
+end
+
 gameEvent.OnClientEvent:Connect(function(kind, data)
 	if kind == "status" then
 		status.Text = data.message
@@ -255,6 +345,8 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		feedback.TextColor3 = gold
 	elseif kind == "eliminated" then
 		notify("ELIMINATED — YOU WILL RETURN NEXT MATCH")
+	elseif kind == "swing" then
+		playSwing(data)
 	end
 end)
 
@@ -269,14 +361,125 @@ local function connectTool(tool)
 	end)
 end
 
-local function watchCharacter(character)
-	character.ChildAdded:Connect(connectTool)
-	for _, child in ipairs(character:GetChildren()) do
-		connectTool(child)
+local function findSlot(slot)
+	local containers = {}
+	if player.Character then table.insert(containers, player.Character) end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if backpack then table.insert(containers, backpack) end
+	for _, container in ipairs(containers) do
+		for _, child in ipairs(container:GetChildren()) do
+			if child:IsA("Tool") and child:GetAttribute("SurvivalTool") and child:GetAttribute("WeaponSlot") == slot then
+				return child
+			end
+		end
+	end
+	return nil
+end
+
+local function updateSlots()
+	for slot = 0, 3 do
+		local tool = findSlot(slot)
+		local button = slotButtons[slot]
+		button.Text = slot == 0 and "FISTS" or (slot .. "  " .. (tool and string.upper(tool.Name) or "EMPTY"))
+		button.TextColor3 = tool and white or muted
+		button.BackgroundColor3 = tool and tool.Parent == player.Character and Color3.fromRGB(28, 90, 106) or Color3.fromRGB(28, 43, 66)
 	end
 end
 
+local function equipSlot(slot)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local tool = findSlot(slot)
+	if not humanoid or humanoid.Health <= 0 or not tool then
+		return
+	end
+	if tool.Parent == character then
+		humanoid:UnequipTools()
+	else
+		humanoid:EquipTool(tool)
+	end
+end
+
+for slot = 0, 3 do
+	slotButtons[slot].Activated:Connect(function()
+		equipSlot(slot)
+	end)
+end
+punchButton.Activated:Connect(function()
+	playerAction:FireServer("punch")
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.Q then
+		playerAction:FireServer("punch")
+	elseif input.KeyCode == Enum.KeyCode.One then
+		equipSlot(1)
+	elseif input.KeyCode == Enum.KeyCode.Two then
+		equipSlot(2)
+	elseif input.KeyCode == Enum.KeyCode.Three then
+		equipSlot(3)
+	end
+end)
+
+local healthConnection
+local maxHealthConnection
+local function watchHealth(character)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not humanoid then
+		warn("Could not display character health")
+		return
+	end
+	if player.Character ~= character then
+		return
+	end
+	if healthConnection then healthConnection:Disconnect() end
+	if maxHealthConnection then maxHealthConnection:Disconnect() end
+	local function updateHealth()
+		local maxHealth = humanoid.MaxHealth
+		local current = math.clamp(humanoid.Health, 0, maxHealth)
+		local fraction = maxHealth > 0 and current / maxHealth or 0
+		healthText.Text = string.format("%d / %d", math.ceil(current), math.ceil(maxHealth))
+		healthFill.Size = UDim2.fromScale(fraction, 1)
+		healthFill.BackgroundColor3 = fraction <= 0.3 and Color3.fromRGB(255, 112, 145) or cyan
+	end
+	healthConnection = humanoid.HealthChanged:Connect(updateHealth)
+	maxHealthConnection = humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(updateHealth)
+	updateHealth()
+end
+
+local function watchContainer(container)
+	container.ChildAdded:Connect(function(child)
+		connectTool(child)
+		task.defer(updateSlots)
+	end)
+	container.ChildRemoved:Connect(function()
+		task.defer(updateSlots)
+	end)
+	for _, child in ipairs(container:GetChildren()) do
+		connectTool(child)
+	end
+	task.defer(updateSlots)
+end
+
+local function watchCharacter(character)
+	watchContainer(character)
+	task.spawn(watchHealth, character)
+end
+
+player.ChildAdded:Connect(function(child)
+	if child:IsA("Backpack") then
+		watchContainer(child)
+	end
+end)
+local backpack = player:FindFirstChildOfClass("Backpack")
+if backpack then
+	watchContainer(backpack)
+end
 player.CharacterAdded:Connect(watchCharacter)
 if player.Character then
 	watchCharacter(player.Character)
 end
+updateSlots()
