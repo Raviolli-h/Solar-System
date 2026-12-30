@@ -52,6 +52,10 @@ Config.cooldowns = { shockwave = 8, dash = 3, invisibility = 15, teleport = 10 }
 Config.INVISIBLE_SECONDS = 5
 Config.TELEPORT_DISTANCE = 45
 Config.MEDKIT_HEAL = 60
+-- In blocks walked along the streets: a zombie this close locks on, and keeps
+-- following until the player is further away than CHASE_GIVE_UP.
+Config.CHASE_NOTICE = 3
+Config.CHASE_GIVE_UP = 5
 -- Time between replacements while zombies are below the level's numbers.
 Config.RESPAWN_SECONDS = 2
 Config.MAX_WEAPONS = 3

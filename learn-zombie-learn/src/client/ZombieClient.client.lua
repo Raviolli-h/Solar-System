@@ -151,13 +151,17 @@ local function setChoices(visible)
 	end
 end
 
+local function choose(index)
+	if currentQuestion and not answered then
+		answered = true
+		choiceButtons[index].BackgroundColor3 = darkGreen
+		playerAction:FireServer("answer", currentQuestion, index)
+	end
+end
+
 for index, button in ipairs(choiceButtons) do
 	button.Activated:Connect(function()
-		if currentQuestion and not answered then
-			answered = true
-			button.BackgroundColor3 = darkGreen
-			playerAction:FireServer("answer", currentQuestion, index)
-		end
+		choose(index)
 	end)
 end
 
@@ -304,6 +308,7 @@ for _, ability in ipairs(abilities) do
 end
 
 local numberKeys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
+local keypadKeys = { Enum.KeyCode.KeypadOne, Enum.KeyCode.KeypadTwo, Enum.KeyCode.KeypadThree }
 UserInputService.InputBegan:Connect(function(input, processed)
 	if reviewingSince then
 		-- The short delay stops a click made while answering from skipping the explanation.
@@ -314,7 +319,18 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 		return
 	end
-	if processed or UserInputService:GetFocusedTextBox() then
+	if UserInputService:GetFocusedTextBox() then
+		return
+	end
+	-- While a question is up, the number keys pick an answer instead of a weapon.
+	if currentQuestion then
+		local index = table.find(numberKeys, input.KeyCode) or table.find(keypadKeys, input.KeyCode)
+		if index then
+			choose(index)
+		end
+		return
+	end
+	if processed then
 		return
 	end
 	-- Clicking the world attacks, with or without a weapon.
@@ -476,7 +492,7 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		detail.Visible = false
 		continueButton.Visible = false
 		for index, button in ipairs(choiceButtons) do
-			button.Text = data.choices[index]
+			button.Text = index .. ".  " .. data.choices[index]
 			button.BackgroundColor3 = buttonColor
 		end
 		setChoices(true)

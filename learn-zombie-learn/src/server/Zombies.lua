@@ -2,6 +2,9 @@
 local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.ZombieShared.Config)
 local Maze = require(script.Parent.Maze)
 local Town = require(script.Parent.Town)
 
@@ -237,25 +240,39 @@ function Zombies.update(maze, playerPosition, facing, damagePlayer, playerHidden
 		if cell ~= zombie.nextCell and cell ~= zombie.previousCell then
 			zombie.nextCell, zombie.previousCell = cell, nil
 		end
-		-- Ghosts reverse whenever they switch between scattering and hunting.
-		if switched and not zombie.scared then
+		local hunting = not zombie.scared and not playerHidden
+		local radius = zombie.lockedOn and Config.CHASE_GIVE_UP or Config.CHASE_NOTICE
+		zombie.lockedOn = hunting and distance[cell] <= radius
+		if zombie.lockedOn then
+			-- Locked on, it follows the player alone and may turn back to do so.
+			if zombie.previousCell and distance[zombie.previousCell] < distance[zombie.nextCell] then
+				turnAround(zombie)
+			end
+		elseif switched and not zombie.scared then
+			-- Ghosts reverse whenever they switch between scattering and hunting.
 			turnAround(zombie)
 		end
 
 		local waypoint = Town.center(maze.size, zombie.nextCell, position.Y) + zombie.lane
 		if Vector3.new(waypoint.X - position.X, 0, waypoint.Z - position.Z).Magnitude < 3.5 then
+			local previous = zombie.previousCell
 			local target = nil
-			if not zombie.scared then
+			if zombie.lockedOn then
+				previous, target = nil, playerCell
+			elseif not zombie.scared then
 				context.cell = zombie.nextCell
 				target = mode == "scatter" and Maze.corner(maze.size, zombie.personality)
 					or Maze.target(maze, zombie.personality, context)
 			end
-			local following = Maze.nextCell(maze, zombie.nextCell, zombie.previousCell, target, math.random)
-			zombie.previousCell, zombie.nextCell = zombie.nextCell, following
-			waypoint = Town.center(maze.size, following, position.Y) + zombie.lane
+			if zombie.lockedOn and zombie.nextCell == playerCell then
+				waypoint = playerPosition
+			else
+				local following = Maze.nextCell(maze, zombie.nextCell, previous, target, math.random)
+				zombie.previousCell, zombie.nextCell = zombie.nextCell, following
+				waypoint = Town.center(maze.size, following, position.Y) + zombie.lane
+			end
 		end
 
-		local hunting = not zombie.scared and not playerHidden
 		if hunting and cell == playerCell then
 			waypoint = playerPosition
 		end
