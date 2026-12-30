@@ -104,15 +104,20 @@ function Maze.randomCell(maze, avoid, excluded, random)
 	return #pool > 0 and pool[random(#pool)] or nil
 end
 
-function Maze.farthest(maze, from)
+-- A random cell that is a long walk from the start, so its position cannot be guessed.
+function Maze.hiddenGoal(maze, from, random)
 	local distance = Maze.field(maze, from)
-	local best = from
+	local longest = 0
 	for index = 1, maze.size * maze.size do
-		if distance[index] > distance[best] then
-			best = index
+		longest = math.max(longest, distance[index])
+	end
+	local pool = {}
+	for index = 1, maze.size * maze.size do
+		if distance[index] >= longest * 0.6 then
+			table.insert(pool, index)
 		end
 	end
-	return best, distance
+	return pool[random(#pool)], distance
 end
 
 return Maze

@@ -68,7 +68,7 @@ end
 local function progress()
 	local goal = string.lower(Config.levels[levelNumber].goal)
 	if correctAnswers >= Config.CORRECT_TO_PASS then
-		return "The " .. goal .. " is unlocked! Follow the gold light"
+		return "The " .. goal .. " is unlocked! Explore the streets to find it"
 	end
 	return string.format("Correct answers: %d/%d to unlock the %s. Find question crates!", correctAnswers, Config.CORRECT_TO_PASS, goal)
 end
@@ -497,12 +497,13 @@ local function playLevel()
 	if level then
 		level:Destroy()
 	end
-	maze = Maze.generate(settings.size, math.random, 18)
+	-- Few extra openings keep the streets maze-like, with dead ends to explore.
+	maze = Maze.generate(settings.size, math.random, 8)
 	reveal()
 	readyAt = {}
 	send("resetCooldowns")
 	local start = 1
-	local goal, startDistance = Maze.farthest(maze, start)
+	local goal, startDistance = Maze.hiddenGoal(maze, start, math.random)
 	level, walls = Town.build(maze)
 	local goalPosition = Town.center(settings.size, goal)
 	Town.goal(level, goalPosition, settings.goal)
@@ -523,7 +524,8 @@ local function playLevel()
 	sendInventory()
 	spawnZombies(maze, startDistance)
 	local crates = {}
-	for _, kind in ipairs({ "power", "weapon", "medkit", "power", "weapon", "medkit" }) do
+	-- One medkit and three weapon or power crates; a used crate is replaced by the same kind.
+	for _, kind in ipairs({ "weapon", "power", math.random(2) == 1 and "weapon" or "power", "medkit" }) do
 		addCrate(maze, crates, kind, start, goal)
 	end
 

@@ -32,11 +32,11 @@ Config.powers = {
 }
 
 Config.levels = {
-	{ name = "Maple Street", size = 4, walkers = 6, runners = 0, brutes = 0, goal = "Trophy" },
-	{ name = "Market Row", size = 5, walkers = 8, runners = 3, brutes = 0, goal = "Button" },
-	{ name = "Graveyard Lane", size = 6, walkers = 10, runners = 4, brutes = 2, goal = "Trophy" },
-	{ name = "Harbour District", size = 7, walkers = 13, runners = 6, brutes = 3, goal = "Button" },
-	{ name = "Downtown", size = 8, walkers = 16, runners = 8, brutes = 5, goal = "Trophy" },
+	{ name = "Maple Street", size = 7, walkers = 6, runners = 0, brutes = 0, goal = "Trophy" },
+	{ name = "Market Row", size = 8, walkers = 8, runners = 3, brutes = 0, goal = "Button" },
+	{ name = "Graveyard Lane", size = 9, walkers = 10, runners = 4, brutes = 2, goal = "Trophy" },
+	{ name = "Harbour District", size = 10, walkers = 13, runners = 6, brutes = 3, goal = "Button" },
+	{ name = "Downtown", size = 11, walkers = 16, runners = 8, brutes = 5, goal = "Trophy" },
 }
 
 Config.zombies = {

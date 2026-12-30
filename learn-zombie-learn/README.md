@@ -1,6 +1,6 @@
 # Learn Zombie Learn
 
-A single-player Roblox zombie game that teaches networking. Fight through a maze of streets and houses to reach the trophy (or big red button). Reaching it drops every zombie in town and unlocks the next of five levels.
+A single-player Roblox zombie game that teaches networking. Explore a large maze of streets and houses to discover the hidden trophy (or big red button); there is no beacon showing where it is. Reaching it drops every zombie in town and unlocks the next of five levels, each bigger than the last.
 
 ## Play
 
@@ -23,7 +23,7 @@ Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish
 
 Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower, and **white with a red cross** for a medkit, which restores 60 health when you press **H**. Zombies freeze while you answer. You have 16 seconds. Whether you are right, wrong or too slow, the correct answer and why stay on screen until you press a key or click.
 
-You need **3 correct answers** in a level to unlock its trophy or button. A used crate disappears and a new one appears at a random spot, so there is always another question to find. Questions are drawn at random from 100, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
+You need **3 correct answers** in a level to unlock its trophy or button. There are always exactly four crates in the maze: one medkit and three weapon or power crates. A used crate disappears and one of the same kind appears at a random spot. Questions are drawn at random from 100, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
 
 A new weapon goes straight into your hand, and your weapons and powers are listed at the bottom of the screen. Clearing a level removes all weapons, powers and medkits, so each level starts from scratch. After being defeated you keep them, and the current level restarts with a new maze.
 

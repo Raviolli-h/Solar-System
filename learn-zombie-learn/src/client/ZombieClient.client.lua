@@ -14,6 +14,8 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "ZombieUI"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
+-- Zooming far out would show the whole maze and give the goal away.
+player.CameraMaxZoomDistance = 18
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 

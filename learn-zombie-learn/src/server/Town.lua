@@ -168,7 +168,7 @@ function Town.build(maze)
 	return level, walls
 end
 
--- The level objective, with a tall light beam so it can be seen from anywhere in the maze.
+-- The level objective. It has no beacon, so the player has to explore to find it.
 function Town.goal(level, position, kind)
 	local gold = rgb(255, 204, 60)
 	if kind == "Trophy" then
@@ -184,8 +184,6 @@ function Town.goal(level, position, kind)
 		local button = decoration(level, "BigButton", Vector3.new(2, 4.5, 4.5), CFrame.new(position + Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.pi / 2), rgb(235, 40, 50), Enum.Material.Neon)
 		button.Shape = Enum.PartType.Cylinder
 	end
-	local beam = decoration(level, "Beacon", Vector3.new(1.4, 120, 1.4), CFrame.new(position + Vector3.new(0, 68, 0)), gold, Enum.Material.Neon)
-	beam.Transparency = 0.45
 end
 
 local CRATES = {

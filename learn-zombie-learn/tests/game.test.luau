@@ -11,7 +11,7 @@ for seed = 1, 200 do
 	math.randomseed(seed)
 	local size = Config.levels[(seed % #Config.levels) + 1].size
 	local maze = Maze.generate(size, random, 18)
-	local goal, distance = Maze.farthest(maze, 1)
+	local goal, distance = Maze.hiddenGoal(maze, 1, random)
 	local _, nextStep = Maze.field(maze, goal)
 	assert(distance[goal] >= 3, "Goal is too close to the start")
 	for index = 1, size * size do
