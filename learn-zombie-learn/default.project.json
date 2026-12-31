@@ -1,5 +1,5 @@
 {
-  "name": "LearnZombieLearn",
+  "name": "Brain Quest: Zombie Escape",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {

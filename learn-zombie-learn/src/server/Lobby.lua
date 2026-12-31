@@ -178,7 +178,7 @@ function Lobby.build()
 	decoration(folder, "Mug", Vector3.new(0.8, 0.9, 0.8), CFrame.new(14, 3.85, -33), rgb(240, 240, 236))
 
 	-- Facing into the room from the back wall means turning round (pi).
-	sign(folder, Vector3.new(34, 4, 0.3), CFrame.new(0, 16, -DEPTH / 2 + 0.8) * CFrame.Angles(0, math.pi, 0), "LEARN ZOMBIE LEARN  HQ", rgb(140, 235, 110))
+	sign(folder, Vector3.new(40, 4, 0.3), CFrame.new(0, 16, -DEPTH / 2 + 0.8) * CFrame.Angles(0, math.pi, 0), "BRAIN QUEST: ZOMBIE ESCAPE", rgb(140, 235, 110))
 	local doors = {
 		{ topic = "maths", position = door(folder, -60, "MATHS", "KS2 SATs practice", rgb(255, 185, 90)) },
 		{ topic = "english", position = door(folder, -40, "ENGLISH", "Words and reading", rgb(255, 155, 190)) },

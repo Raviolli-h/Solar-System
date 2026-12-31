@@ -1,4 +1,4 @@
-# Learn Zombie Learn
+# Brain Quest: Zombie Escape
 
 A single-player Roblox zombie game with subject-based quizzes. Explore a large maze of streets and houses to discover the hidden trophy (or big red button); there is no beacon showing where it is. Reaching it drops every zombie in town and unlocks the next of five levels, each bigger than the last.
 

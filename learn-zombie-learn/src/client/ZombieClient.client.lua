@@ -147,7 +147,7 @@ local function hudLabel(y, height, color, textSize)
 	return object
 end
 local title = hudLabel(0, 14, green, 11)
-title.Text = "LEARN ZOMBIE LEARN"
+title.Text = "BRAIN QUEST: ZOMBIE ESCAPE"
 local message = hudLabel(16, 34, white, 14)
 message.Text = "Loading the town..."
 local objective = hudLabel(52, 40, muted, 11)
