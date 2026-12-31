@@ -438,7 +438,7 @@ end
 local function equip(slot)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then
+	if card.Visible or not humanoid or humanoid.Health <= 0 then
 		return
 	end
 	if slot == 0 then
@@ -458,20 +458,68 @@ for slot = 0, Config.MAX_WEAPONS do
 end
 attackButton.Activated:Connect(attack)
 
+local heldWeapons = {}
+local mobile = nil
+if UserInputService.TouchEnabled then
+	hotbar.Visible = false
+	abilityBar.Visible = false
+	local function touchButton(name, right, bottom, size, color, text)
+		local button = make("TextButton", {
+			Name = name, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -right, 1, -bottom),
+			Size = UDim2.fromOffset(size, size), BackgroundColor3 = color, BackgroundTransparency = 0.18,
+			BorderSizePixel = 0, TextColor3 = white, Text = text, TextScaled = true,
+			TextWrapped = true, Font = Enum.Font.GothamBold,
+		}, gui)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, button)
+		make("UIStroke", { Color = white, Transparency = 0.45, Thickness = 1.5 }, button)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, button)
+		make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 8 }, button)
+		return button
+	end
+	local hit = touchButton("TouchAttack", 14, 108, 68, Color3.fromRGB(150, 60, 60), "ATTACK")
+	hit.Activated:Connect(attack)
+	local power = touchButton("TouchPower", 88, 110, 60, buttonColor, "ABILITY\nNONE")
+	local swap = touchButton("TouchSwitch", 154, 112, 56, buttonColor, "SWITCH\nFISTS")
+	local medkit = touchButton("TouchMedkit", 214, 116, 48, buttonColor, "MEDKIT\n0")
+	mobile = { switch = swap, power = power, medkit = medkit, ability = nil, powerLabel = "ABILITY\nNONE" }
+	swap.Activated:Connect(function()
+		if card.Visible then
+			return
+		end
+		local character = player.Character
+		local tool = character and character:FindFirstChildOfClass("Tool")
+		local current = tool and table.find(heldWeapons, tool.Name) or 0
+		for offset = 1, Config.MAX_WEAPONS + 1 do
+			local slot = (current + offset) % (Config.MAX_WEAPONS + 1)
+			if slot == 0 or heldWeapons[slot] then
+				equip(slot)
+				break
+			end
+		end
+	end)
+	power.Activated:Connect(function()
+		if mobile.ability then
+			useAbility(mobile.ability)
+		end
+	end)
+	medkit.Activated:Connect(function()
+		for _, ability in ipairs(abilities) do
+			if ability.id == "medkit" then
+				useAbility(ability)
+				break
+			end
+		end
+	end)
+end
+
 -- Leaving a level loses its progress, so it takes two presses.
 local officeLabel = "L  •  BACK TO OFFICE"
 local officeButton = panel("TextButton", { Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 132), Size = UDim2.fromOffset(170, 20), BackgroundTransparency = 0.35, Text = officeLabel, TextColor3 = white, TextSize = 10, Font = Enum.Font.GothamBold }, hud)
 if UserInputService.TouchEnabled then
-	hotbar.Position = UDim2.new(0.5, 0, 1, -78)
-	hotbar.Size = UDim2.new(1, -16, 0, 48)
-	for slot = 0, Config.MAX_WEAPONS do
-		slotButtons[slot].Size = UDim2.fromOffset(56, 48)
-	end
-	attackButton.Size = UDim2.fromOffset(56, 48)
-	abilityBar.Position = UDim2.new(0.5, 0, 1, -130)
-	inventoryText.Position = UDim2.new(0, 12, 1, -198)
+	inventoryText.Visible = false
 	officeButton.Size = UDim2.fromOffset(170, 30)
-	audioControls.Position = UDim2.new(1, -10, 0, 174)
+	audioControls.AnchorPoint = Vector2.new(0, 1)
+	audioControls.Position = UDim2.new(0, 12, 1, -150)
 end
 local confirmUntil = 0
 local function leaveLevel()
@@ -586,7 +634,6 @@ if player.Character then
 	task.spawn(watchCharacter, player.Character)
 end
 
-local heldWeapons = {}
 RunService.RenderStepped:Connect(function()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -609,6 +656,12 @@ RunService.RenderStepped:Connect(function()
 		local wait = math.ceil(ability.readyAt - os.clock())
 		ability.button.Text = wait > 0 and (ability.name .. "\n" .. wait .. "s") or ability.label
 	end
+	if mobile then
+		local ability = mobile.ability
+		local wait = ability and math.ceil(ability.readyAt - os.clock()) or 0
+		mobile.power.Text = wait > 0 and ("ABILITY\n" .. ability.name .. " " .. wait .. "s") or mobile.powerLabel
+		mobile.switch.Text = "SWITCH\n" .. string.upper(tool and table.find(heldWeapons, tool.Name) and tool.Name or "FISTS")
+	end
 	if card.Visible and countdown.Visible then
 		countdown.Text = string.format("TIME LEFT: %02d", math.max(0, math.ceil(countdownEnd - os.clock())))
 	end
@@ -616,7 +669,8 @@ end)
 
 -- Zombies hold their arms out in front of them.
 RunService.PreSimulation:Connect(function()
-	local town = workspace:FindFirstChild("ZombieTown")
+	local topic = player:GetAttribute("BrainQuestTopic")
+	local town = topic and workspace:FindFirstChild("ZombieTown_" .. topic)
 	if not town then
 		return
 	end
@@ -680,6 +734,27 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 			else
 				ability.button.Visible = table.find(data.powers, ability.id) ~= nil
 			end
+		end
+		if mobile then
+			mobile.ability = nil
+			mobile.powerLabel = "ABILITY\nNONE"
+			local powerId = data.powers[1]
+			for _, definition in ipairs(Config.powers) do
+				if definition.id == powerId then
+					mobile.powerLabel = "ABILITY\n" .. (powerId == "doubleJump" and "JUMP TWICE" or ("AUTO: " .. string.upper(definition.name)))
+					break
+				end
+			end
+			for _, ability in ipairs(abilities) do
+				if ability.id == powerId then
+					mobile.ability = ability
+					mobile.powerLabel = "ABILITY\nUSE " .. ability.name
+					break
+				end
+			end
+			mobile.power.BackgroundColor3 = mobile.ability and Color3.fromRGB(60, 100, 170) or buttonColor
+			mobile.medkit.Text = "MEDKIT\n" .. data.medkits
+			mobile.medkit.BackgroundColor3 = data.medkits > 0 and Color3.fromRGB(60, 100, 170) or buttonColor
 		end
 		if #names > 0 then
 			inventoryText.Text = "MY POWER:  " .. table.concat(names, "   ")
@@ -757,3 +832,4 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		end
 	end
 end)
+playerAction:FireServer("ready")

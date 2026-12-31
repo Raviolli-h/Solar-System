@@ -1,10 +1,10 @@
 # Brain Quest: Zombie Escape
 
-A single-player Roblox zombie game with subject-based quizzes. Explore a large maze of streets and houses to discover the hidden trophy (or big red button); there is no beacon showing where it is. Reaching it drops every zombie in town and unlocks the next of five levels, each bigger than the last.
+A cooperative Roblox zombie game with subject-based quizzes. Explore a large maze of streets and houses to discover the hidden trophy (or big red button); there is no beacon showing where it is. Reaching it drops every zombie in town and unlocks the next of five levels, each bigger than the last.
 
 ## Play
 
-Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. If you publish it, set the server size to 1; only the first player controls the game.
+Open `LearnZombieLearn.rbxl` in Roblox Studio and press **Play**. Set the published experience's server size above 1 to play with others.
 
 You start in an office lobby. Walk up to a door to choose your topic:
 
@@ -17,7 +17,7 @@ You start in an office lobby. Walk up to a door to choose your topic:
 - **Coding**: sequences, logic, basic programming and online safety.
 - **GCSEs Core**: walk through the opening on the right of the office to reach separate GCSE Maths, Science and English doors.
 
-Each topic has its own hint posters and scenery; coding levels have slightly smaller mazes. Sit on the desk chairs or sofas, and use the coffee machine's prompt to drink a coffee in the lobby. Press **L** twice or tap **Back to office** twice to return. Finishing level 5 also returns you there.
+Each player chooses a topic independently. Players choosing the same topic join the same world and share its level and answer progress; different topics run separately. Each topic has its own hint posters and scenery; coding levels have slightly smaller mazes. Sit on the desk chairs or sofas, and use the coffee machine's prompt to drink a coffee in the lobby. Press **L** twice or tap **Back to office** twice to return independently. Finishing level 5 returns everyone in that world to the lobby.
 
 ## Controls
 
@@ -32,7 +32,7 @@ Each topic has its own hint posters and scenery; coding levels have slightly sma
 | Invisibility (once unlocked) | **F** |
 | Teleport (once unlocked) | **T** |
 
-On touch devices, use the on-screen movement and jump controls and the attack, weapon and ability buttons. Tap a quiz answer; long explanations can be scrolled before tapping **Continue**.
+On touch devices, move and jump with Roblox's standard controls. The circular controls on the right let you tap **ATTACK**, **ABILITY** or **MEDKIT**, and **SWITCH** cycles through fists and acquired weapons. Passive powers are marked **AUTO**; double jump uses the jump control twice. Tap a quiz answer; long explanations can be scrolled before tapping **Continue**. Attacks assist aim toward nearby zombies but still cannot hit through walls or beyond the weapon's reach.
 
 ## Audio
 
@@ -44,11 +44,11 @@ The music is [Lo-fi Bossa A](https://create.roblox.com/store/asset/9043989807/Lo
 
 Answer with keys **1**, **2** or **3**, or click a choice.
 
-Each level starts with a question for a weapon. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower, and **white with a red cross** for a medkit, which restores 60 health when you press **H**. Zombies freeze while you answer. You have 16 seconds. Whether you are right, wrong or too slow, the correct answer and why stay on screen until you press a key or click. A correct answer scares the zombies like a Pac-Man power pellet (see below).
+Each player gets a weapon question when they enter a level. Glowing crates in the maze ask more: **orange** for a weapon, **purple** for a superpower, and **white with a red cross** for a medkit, which restores 60 health. Only the answering player pauses and cannot be hit; other players and zombies keep moving. You have 16 seconds. Whether you are right, wrong or too slow, the correct answer and why stay on screen until you press a key or click. After a correct answer, zombies flee from that player for a short time, but can still pursue other players.
 
 You need several correct answers in a level to unlock its trophy or button: **3** on level 1, then **4, 5, 6 and 7**. There are always exactly four crates in the maze: one medkit and three reward crates, including at least one weapon and one power. A used crate disappears and one of the same kind appears at a random spot before the question opens. Questions are drawn at random from the chosen topic, with no repeats until all have been asked, and their choices are shuffled. The count of correct answers resets when a level restarts.
 
-A new weapon goes straight into your hand, and your weapons and power are listed at the bottom of the screen. You can carry **two weapons** and **one power**: a third weapon pushes out your oldest one (the other moves to slot 1 and the new one takes slot 2), and a new power replaces your current one. Clearing a level or being defeated removes all weapons, powers and medkits, so every attempt starts from scratch. After a defeat, the current level restarts with a new maze.
+A new weapon goes straight into your hand. Each player carries their own **two weapons** and **one power**: a third weapon pushes out the oldest one (the other moves to slot 1 and the new one takes slot 2), and a new power replaces the current one. Clearing a level removes everyone's weapons, powers and medkits. A defeated player loses their own items and respawns in the same level; other players keep playing.
 
 **Weapons:** Baseball Bat, Sword, Battle Axe, Spear, War Hammer, Katana, Scythe, Laser Saber, Blaster.
 
@@ -67,7 +67,7 @@ They work like the Pac-Man ghosts, choosing a street at each block and never tur
 | Cyan | Works with a red-eyed zombie to close in from the other side |
 | Orange | Hunts from far away, but backs off to its corner when close |
 
-They alternate between scattering to their corners (7 seconds) and hunting (20 seconds), turning round at each switch. Whatever its eye colour, a zombie that comes within 3 blocks of you (measured along the streets) locks on and follows you until you are more than 5 blocks away. While you are invisible they scatter. After a correct answer they turn blue, wander slowly and cannot bite: 7 seconds on level 1, down to 3 on level 5.
+They alternate between scattering to their corners (7 seconds) and hunting (20 seconds), turning round at each switch. They target the nearest visible player and lock on within 3 blocks (measured along the streets), following until more than 5 blocks away. Invisible players and players answering a question are ignored. After a correct answer, a nearby zombie flees from that player and cannot bite them: 7 seconds on level 1, down to 3 on level 5. Zombies can still chase and bite other players.
 
 Unlike the ghosts, they measure distance along the streets rather than in a straight line, because these mazes have dead ends.
 

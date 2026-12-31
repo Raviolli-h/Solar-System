@@ -1,6 +1,7 @@
 local Config = require("../src/shared/Config")
 local Maze = require("../src/server/Maze")
 local questions = require("../src/server/Questions")
+local Targeting = require("../src/server/Targeting")
 
 local function random(n)
 	return math.random(n)
@@ -39,6 +40,20 @@ assert(Config.pickReward("weapon", weapons, powers, random) == "heal", "Owning e
 for _, weapon in ipairs(Config.weapons) do
 	assert(weapon.damage > Config.fists.damage, weapon.name .. " must beat fists")
 end
+local axe = Config.weapons[3]
+assert(Targeting.inRange(axe, 1, 5, 0, -1), "Close zombies should be targetable behind the player")
+assert(Targeting.inRange(axe, 1, 8, 0, 0), "Melee should allow a wider swing")
+assert(not Targeting.inRange(axe, 1, 10, 0, 1), "Attacks must not exceed their reach")
+assert(not Targeting.inRange(axe, 1, 5, 10, 1), "Attacks must not hit a different floor")
+local blaster = Config.weapons[9]
+assert(Targeting.inRange(blaster, 1, 30, 0, 0.8), "Ranged aim should have assistance")
+assert(not Targeting.inRange(blaster, 1, 30, 0, 0), "Ranged aim must not hit sideways")
+local protected = { distance = 0, range = 2, protected = true }
+local vulnerable = { distance = 1, range = 4, protected = false }
+assert(Targeting.zombieTarget({ protected, vulnerable }, 4.5) == vulnerable, "A nearby teammate must not inherit another player's protection")
+vulnerable.range = 12
+assert(Targeting.zombieTarget({ protected, vulnerable }, 4.5) == protected, "Zombies should flee from a nearby protected player")
+assert(Targeting.zombieTarget({}, 4.5) == nil, "Zombies must be able to roam without a target")
 
 assert(#questions == 100, "Expected 100 questions, got " .. #questions)
 local seen = {}
@@ -53,6 +68,17 @@ end
 
 -- Replacement crates avoid the player's cell and occupied cells.
 local maze = Maze.generate(4, random, 18)
+for cell = 2, 16 do
+	local distances = Maze.field(maze, 1)
+	local nextCell = Maze.fleeCell(maze, cell, 1, random)
+	local best = 0
+	for _, side in ipairs({ "N", "E", "S", "W" }) do
+		if maze.cells[cell][side] then
+			best = math.max(best, distances[Maze.neighbor(4, cell, side)])
+		end
+	end
+	assert(distances[nextCell] == best, "Fleeing should choose a neighbor furthest from the protected player")
+end
 local excluded = { [2] = true, [16] = true }
 for _ = 1, 200 do
 	local cell = Maze.randomCell(maze, 1, excluded, random)

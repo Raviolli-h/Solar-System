@@ -9,17 +9,21 @@ local Maze = require(script.Parent.Maze)
 local Town = require(script.Parent.Town)
 local Weapons = require(script.Parent.Weapons)
 local Zombies = require(script.Parent.Zombies)
-local questions = require(script.Parent.Questions)
-local fpgaQuestions = require(script.Parent.FpgaQuestions)
-local schoolQuestions = require(script.Parent.SchoolQuestions)
-local gcseQuestions = require(script.Parent.GCSEQuestions)
+local Targeting = require(script.Parent.Targeting)
 local Lobby = require(script.Parent.Lobby)
+local school = require(script.Parent.SchoolQuestions)
+local gcse = require(script.Parent.GCSEQuestions)
 local banks = {
-	networking = questions, fpga = fpgaQuestions,
-	maths = schoolQuestions.maths, english = schoolQuestions.english, geography = schoolQuestions.geography,
-	science = schoolQuestions.science, coding = schoolQuestions.coding,
-	gcseMaths = gcseQuestions.gcseMaths, gcseScience = gcseQuestions.gcseScience, gcseEnglish = gcseQuestions.gcseEnglish,
+	networking = require(script.Parent.Questions), fpga = require(script.Parent.FpgaQuestions),
+	maths = school.maths, english = school.english, geography = school.geography,
+	science = school.science, coding = school.coding,
+	gcseMaths = gcse.gcseMaths, gcseScience = gcse.gcseScience, gcseEnglish = gcse.gcseEnglish,
 }
+local topics = { "networking", "fpga", "maths", "english", "geography", "science", "coding", "gcseMaths", "gcseScience", "gcseEnglish" }
+local origins = {}
+for index, topic in ipairs(topics) do
+	origins[topic] = Vector3.new(index * 1000, 0, 1000)
+end
 
 local remotes = Instance.new("Folder")
 remotes.Name = "ZombieRemotes"
@@ -37,33 +41,16 @@ Lighting.Brightness = 2
 Lighting.Ambient = Color3.fromRGB(110, 110, 130)
 Lighting.OutdoorAmbient = Color3.fromRGB(130, 130, 150)
 
-local hero = nil
-local weapons = {}
-local powers = {}
-local medkits = 0
-local phase = "loading"
-local levelNumber = 1
-local level = nil
-local walls = nil
-local maze = nil
-local activeQuestion = nil
-local questionId = 0
-local deck = {}
-local correctAnswers = 0
-local nextAttack = 0
-local readyAt = {}
-local hiddenUntil = 0
-local hiddenParts = {}
--- The chosen topic, or nil while the player is in the lobby.
-local topic = nil
-local wantsLobby = false
+local states, rooms = {}, {}
 
-local function has(power)
-	return table.find(powers, power) ~= nil
+local function send(state, kind, data)
+	if state.player.Parent == Players then
+		event:FireClient(state.player, kind, data)
+	end
 end
 
-local function body()
-	local character = hero and hero.Character
+local function body(state)
+	local character = state.player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if character and character.Parent and humanoid and root and humanoid.Health > 0 then
@@ -72,33 +59,31 @@ local function body()
 	return nil
 end
 
-local function send(kind, data)
-	if hero and hero.Parent == Players then
-		event:FireClient(hero, kind, data)
-	end
+local function has(state, power)
+	return table.find(state.powers, power) ~= nil
 end
 
-local function progress()
-	local goal = string.lower(Config.levels[levelNumber].goal)
-	local needed = Config.levels[levelNumber].correct
-	if correctAnswers >= needed then
+local function sendInventory(state)
+	send(state, "inventory", { weapons = state.weapons, powers = state.powers, medkits = state.medkits })
+end
+
+local function progress(room)
+	local goal = string.lower(Config.levels[room.levelNumber].goal)
+	local needed = Config.levels[room.levelNumber].correct
+	if room.correct >= needed then
 		return "The " .. goal .. " is unlocked! Explore the streets to find it"
 	end
-	return string.format("Correct answers: %d/%d to unlock the %s. Find question crates!", correctAnswers, needed, goal)
+	return string.format("Team answers: %d/%d to unlock the %s. Find question crates!", room.correct, needed, goal)
 end
 
-local function status(message, objective)
-	send("status", {
-		level = levelNumber,
-		name = Config.levels[levelNumber].name,
-		message = message,
-		objective = objective or progress(),
-		zombies = Zombies.count(),
-	})
-end
-
-local function sendInventory()
-	send("inventory", { weapons = weapons, powers = powers, medkits = medkits })
+local function status(state, message, objective)
+	local room = state.room
+	if room then
+		send(state, "status", {
+			level = room.levelNumber, name = Config.levels[room.levelNumber].name,
+			message = message, objective = objective or progress(room), zombies = room.zombies.count(),
+		})
+	end
 end
 
 local function definitionFor(name)
@@ -110,63 +95,97 @@ local function definitionFor(name)
 	return nil
 end
 
-local function applyPowers()
-	local _, humanoid = body()
+local function applyPowers(state)
+	local _, humanoid = body(state)
 	if not humanoid then
 		return
 	end
-	humanoid.WalkSpeed = has("speed") and 27 or 16
+	humanoid.WalkSpeed = has(state, "speed") and 27 or 16
 	humanoid.UseJumpPower = false
-	humanoid.JumpHeight = has("superJump") and 15 or 7.2
-	local maxHealth = has("vitality") and 175 or 100
-	if humanoid.MaxHealth ~= maxHealth then
-		local gained = math.max(0, maxHealth - humanoid.MaxHealth)
-		humanoid.MaxHealth = maxHealth
-		humanoid.Health = humanoid.Health + gained
+	humanoid.JumpHeight = has(state, "superJump") and 15 or 7.2
+	local maximum = has(state, "vitality") and 175 or 100
+	if humanoid.MaxHealth ~= maximum then
+		local gained = math.max(0, maximum - humanoid.MaxHealth)
+		humanoid.MaxHealth = maximum
+		humanoid.Health = math.min(maximum, humanoid.Health + gained)
 	end
 end
 
-local function giveTools()
-	local character = body()
-	local backpack = hero and hero:FindFirstChildOfClass("Backpack")
+local function removeTools(state)
+	local character = state.player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local equipped = character and character:FindFirstChildOfClass("Tool")
+	if humanoid and equipped and equipped:GetAttribute("BrainQuestWeapon") then
+		humanoid:UnequipTools()
+	end
+	for _, container in pairs({ character, state.player:FindFirstChildOfClass("Backpack") }) do
+		for _, tool in ipairs(container:GetChildren()) do
+			if tool:IsA("Tool") and tool:GetAttribute("BrainQuestWeapon") then
+				tool:Destroy()
+			end
+		end
+	end
+end
+
+local function giveTools(state)
+	local character = body(state)
+	local backpack = state.player:FindFirstChildOfClass("Backpack")
 	if not backpack or not character then
 		return
 	end
-	for slot, name in ipairs(weapons) do
+	for slot, name in ipairs(state.weapons) do
 		if not backpack:FindFirstChild(name) and not character:FindFirstChild(name) then
 			Weapons.create(definitionFor(name), slot).Parent = backpack
 		end
 	end
 end
 
-local function removeTools()
-	local character, humanoid = body()
-	if character then
-		humanoid:UnequipTools()
-	end
-	local backpack = hero and hero:FindFirstChildOfClass("Backpack")
-	if backpack then
-		backpack:ClearAllChildren()
-	end
-end
-
-local function equip(name)
-	local _, humanoid = body()
-	local backpack = hero and hero:FindFirstChildOfClass("Backpack")
+local function equip(state, name)
+	local _, humanoid = body(state)
+	local backpack = state.player:FindFirstChildOfClass("Backpack")
 	local tool = backpack and backpack:FindFirstChild(name)
 	if humanoid and tool then
 		humanoid:EquipTool(tool)
 	end
 end
 
-local function blocked(from, to)
+local function reveal(state)
+	state.hiddenUntil = 0
+	for object, transparency in pairs(state.hiddenParts) do
+		if object.Parent then
+			object.Transparency = transparency
+		end
+	end
+	state.hiddenParts = {}
+end
+
+local function cancelQuestion(state)
+	state.question = nil
+	local character = state.player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.Anchored = false
+	end
+	send(state, "questionEnd")
+end
+
+local function resetInventory(state)
+	reveal(state)
+	removeTools(state)
+	state.weapons, state.powers, state.medkits = {}, {}, 0
+	state.readyAt, state.nextAttack, state.protectedUntil = {}, 0, 0
+	send(state, "resetCooldowns")
+	sendInventory(state)
+end
+
+local function blocked(room, from, to)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { walls }
+	params.FilterDescendantsInstances = { room.walls }
 	return workspace:Raycast(from, to - from, params) ~= nil
 end
 
-local function effect(size, cframe, color, lifetime)
+local function effect(room, size, cframe, color, lifetime)
 	local object = Instance.new("Part")
 	object.Size = size
 	object.CFrame = cframe
@@ -176,16 +195,16 @@ local function effect(size, cframe, color, lifetime)
 	object.CanCollide = false
 	object.CanQuery = false
 	object.CanTouch = false
-	object.Parent = level
+	object.Parent = room.level
 	Debris:AddItem(object, lifetime)
 	return object
 end
 
-local function hurt(zombie, amount, from, knockback)
-	if has("strength") then
+local function hurt(state, zombie, amount, from, knockback)
+	if has(state, "strength") then
 		amount = math.floor(amount * 1.5)
 	end
-	if has("frost") then
+	if has(state, "frost") then
 		zombie.slowUntil = os.clock() + 2.5
 	end
 	local direction = zombie.root.Position - from
@@ -216,27 +235,25 @@ local function hurt(zombie, amount, from, knockback)
 	zombie.humanoid:TakeDamage(amount)
 end
 
-local function attack()
-	local character, _, root = body()
-	if phase ~= "playing" or not character or os.clock() < nextAttack then
+local function attack(state)
+	local room = state.room
+	local character, _, root = body(state)
+	if not room or room.phase ~= "playing" or state.question or not character or os.clock() < state.nextAttack then
 		return
 	end
 	local definition = Config.fists
 	local tool = character:FindFirstChildOfClass("Tool")
-	if tool and table.find(weapons, tool.Name) then
+	if tool and tool:GetAttribute("BrainQuestWeapon") and table.find(state.weapons, tool.Name) then
 		definition = definitionFor(tool.Name)
 	end
-	nextAttack = os.clock() + definition.cooldown
-
+	state.nextAttack = os.clock() + definition.cooldown
 	local targets = {}
-	for zombie in pairs(Zombies.all()) do
+	for zombie in pairs(room.zombies.all()) do
 		local offset = zombie.root.Position - root.Position
 		local flat = Vector3.new(offset.X, 0, offset.Z)
-		-- Bigger zombies are easier to reach.
-		local reach = definition.range + (zombie.stats.scale - 1) * 3
-		if flat.Magnitude <= reach and math.abs(offset.Y) < 10
-			and (flat.Magnitude < 2.5 or root.CFrame.LookVector:Dot(flat.Unit) > definition.cone)
-			and not blocked(root.Position, zombie.root.Position)
+		local dot = flat.Magnitude > 0 and root.CFrame.LookVector:Dot(flat.Unit) or 1
+		if Targeting.inRange(definition, zombie.stats.scale, flat.Magnitude, offset.Y, dot)
+			and not blocked(room, root.Position, zombie.root.Position)
 		then
 			table.insert(targets, { zombie = zombie, distance = flat.Magnitude })
 		end
@@ -244,527 +261,560 @@ local function attack()
 	table.sort(targets, function(a, b)
 		return a.distance < b.distance
 	end)
-
 	if definition.style == "shoot" then
 		local start = root.Position + root.CFrame.LookVector * 3 + Vector3.new(0, 0.8, 0)
 		local finish = targets[1] and targets[1].zombie.root.Position or start + root.CFrame.LookVector * 40
 		local length = (finish - start).Magnitude
-		effect(Vector3.new(0.25, 0.25, length), CFrame.lookAt(start, finish) * CFrame.new(0, 0, -length / 2), Color3.fromRGB(120, 255, 120), 0.08)
+		if length > 0 then
+			effect(room, Vector3.new(0.25, 0.25, length), CFrame.lookAt(start, finish) * CFrame.new(0, 0, -length / 2), Color3.fromRGB(120, 255, 120), 0.08)
+		end
 	end
 	for index, target in ipairs(targets) do
 		if index > 1 and not definition.cleave then
 			break
 		end
-		hurt(target.zombie, definition.damage, root.Position, definition.knockback)
+		hurt(state, target.zombie, definition.damage, root.Position, definition.knockback)
 	end
 	if #targets > 0 then
-		send("sound", "hit")
+		send(state, "sound", "hit")
 	end
 end
 
-local function canUse(power)
-	return phase == "playing" and body() ~= nil and has(power) and os.clock() >= (readyAt[power] or 0)
+local function canUse(state, power)
+	return state.room and state.room.phase == "playing" and not state.question
+		and body(state) ~= nil and has(state, power) and os.clock() >= (state.readyAt[power] or 0)
 end
 
-local function startCooldown(power)
-	readyAt[power] = os.clock() + Config.cooldowns[power]
-	send("cooldown", { id = power, seconds = Config.cooldowns[power] })
+local function startCooldown(state, power)
+	state.readyAt[power] = os.clock() + Config.cooldowns[power]
+	send(state, "cooldown", { id = power, seconds = Config.cooldowns[power] })
 end
 
-local function reveal()
-	hiddenUntil = 0
-	for object, transparency in pairs(hiddenParts) do
-		object.Transparency = transparency
-	end
-	hiddenParts = {}
-end
-
-local function vanish()
-	if not canUse("invisibility") then
+local function vanish(state)
+	if not canUse(state, "invisibility") then
 		return
 	end
-	startCooldown("invisibility")
-	local character = body()
+	startCooldown(state, "invisibility")
+	local character = body(state)
 	for _, object in ipairs(character:GetDescendants()) do
 		if (object:IsA("BasePart") or object:IsA("Decal")) and object.Transparency < 1 then
-			hiddenParts[object] = object.Transparency
+			state.hiddenParts[object] = object.Transparency
 			object.Transparency = 0.8
 		end
 	end
 	local ends = os.clock() + Config.INVISIBLE_SECONDS
-	hiddenUntil = ends
+	state.hiddenUntil = ends
 	task.delay(Config.INVISIBLE_SECONDS, function()
-		if hiddenUntil == ends then
-			reveal()
+		if state.hiddenUntil == ends then
+			reveal(state)
 		end
 	end)
 end
 
-local function teleport()
-	if not canUse("teleport") then
+local function teleport(state)
+	if not canUse(state, "teleport") then
 		return
 	end
-	local character, _, root = body()
+	local room = state.room
+	local character, _, root = body(state)
 	local look = root.CFrame.LookVector
 	local ahead = root.Position + Vector3.new(look.X, 0, look.Z) * Config.TELEPORT_DISTANCE
-	-- Landing on a street centre keeps the player inside the town and out of walls.
-	local cell = Town.cellAt(maze.size, ahead)
-	if cell == Town.cellAt(maze.size, root.Position) then
+	local cell = Town.cellAt(room.maze.size, ahead, room.origin)
+	if cell == Town.cellAt(room.maze.size, root.Position, room.origin) then
 		return
 	end
-	startCooldown("teleport")
-	local destination = Town.center(maze.size, cell, 4)
-	effect(Vector3.new(3, 12, 3), CFrame.new(root.Position), Color3.fromRGB(190, 120, 255), 0.35)
+	startCooldown(state, "teleport")
+	local destination = Town.center(room.maze.size, cell, 4, room.origin)
+	effect(room, Vector3.new(3, 12, 3), CFrame.new(root.Position), Color3.fromRGB(190, 120, 255), 0.35)
 	character:PivotTo(CFrame.lookAt(destination, destination + Vector3.new(look.X, 0, look.Z)))
-	effect(Vector3.new(3, 12, 3), CFrame.new(destination), Color3.fromRGB(190, 120, 255), 0.35)
+	effect(room, Vector3.new(3, 12, 3), CFrame.new(destination), Color3.fromRGB(190, 120, 255), 0.35)
 end
 
-local function useMedkit()
-	local _, humanoid = body()
-	if phase ~= "playing" or not humanoid or medkits == 0 or humanoid.Health >= humanoid.MaxHealth then
+local function useMedkit(state)
+	local _, humanoid = body(state)
+	if not state.room or state.room.phase ~= "playing" or state.question or not humanoid or state.medkits == 0 or humanoid.Health >= humanoid.MaxHealth then
 		return
 	end
-	medkits = medkits - 1
+	state.medkits = state.medkits - 1
 	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + Config.MEDKIT_HEAL)
-	sendInventory()
-	send("sound", "heal")
+	sendInventory(state)
+	send(state, "sound", "heal")
 end
 
-local function shockwave()
-	if not canUse("shockwave") then
+local function shockwave(state)
+	if not canUse(state, "shockwave") then
 		return
 	end
-	startCooldown("shockwave")
-	local _, _, root = body()
-	local ring = effect(Vector3.new(4, 4, 4), root.CFrame, Color3.fromRGB(150, 210, 255), 0.45)
+	local room = state.room
+	startCooldown(state, "shockwave")
+	local _, _, root = body(state)
+	local ring = effect(room, Vector3.new(4, 4, 4), root.CFrame, Color3.fromRGB(150, 210, 255), 0.45)
 	ring.Shape = Enum.PartType.Ball
 	ring.Transparency = 0.5
 	TweenService:Create(ring, TweenInfo.new(0.4), { Size = Vector3.new(34, 34, 34), Transparency = 1 }):Play()
-	-- Copy first: hurting can remove zombies from the live set.
-	for _, zombie in ipairs((function()
-		local nearby = {}
-		for zombie in pairs(Zombies.all()) do
-			if (zombie.root.Position - root.Position).Magnitude <= 17 and not blocked(root.Position, zombie.root.Position) then
-				table.insert(nearby, zombie)
-			end
+	local nearby = {}
+	for zombie in pairs(room.zombies.all()) do
+		if (zombie.root.Position - root.Position).Magnitude <= 17 and not blocked(room, root.Position, zombie.root.Position) then
+			table.insert(nearby, zombie)
 		end
-		return nearby
-	end)()) do
-		hurt(zombie, 35, root.Position, 80)
+	end
+	for _, zombie in ipairs(nearby) do
+		hurt(state, zombie, 35, root.Position, 80)
 	end
 end
 
-local function damageHero(amount)
-	local character, humanoid = body()
-	if not character then
+local function damagePlayer(state, amount)
+	local _, humanoid = body(state)
+	if not humanoid or state.question or os.clock() < state.protectedUntil then
 		return
 	end
-	if has("shield") then
-		amount = amount / 2
-	end
-	humanoid:TakeDamage(amount)
-	send("hurt")
+	humanoid:TakeDamage(has(state, "shield") and amount / 2 or amount)
+	send(state, "hurt")
 end
 
-local function drawQuestion()
-	-- No question repeats until every one has been asked.
-	if #deck == 0 then
-		deck = Config.shuffle(table.clone(banks[topic]), math.random)
-	end
-	return Config.shuffleChoices(table.remove(deck), math.random)
-end
-
--- The world pauses while the player reads and answers.
-local function setFrozen(frozen)
-	local _, _, root = body()
-	if root then
-		root.Anchored = frozen
-	end
-	if frozen then
-		Zombies.freeze()
-	end
-end
-
-local function grant(kind)
+local function grant(state, kind)
 	if kind == "medkit" then
-		medkits = medkits + 1
-		return "You got a medkit! Press H to restore " .. Config.MEDKIT_HEAL .. " health."
+		state.medkits = state.medkits + 1
+		return "You got a medkit!"
 	end
-	local rewardKind, reward = Config.pickReward(kind, weapons, powers, math.random)
+	local rewardKind, reward = Config.pickReward(kind, state.weapons, state.powers, math.random)
 	if rewardKind == "weapon" then
-		local oldest = Config.addLimited(weapons, reward.name, Config.MAX_WEAPONS)
+		local oldest = Config.addLimited(state.weapons, reward.name, Config.MAX_WEAPONS)
 		if oldest then
-			-- Slot numbers have shifted, so rebuild every tool.
-			removeTools()
+			removeTools(state)
 		end
-		giveTools()
-		equip(reward.name)
+		giveTools(state)
+		equip(state, reward.name)
 		return "Weapon: " .. reward.name
 	elseif rewardKind == "power" then
-		local previous = Config.addLimited(powers, reward.id, Config.MAX_POWERS)
+		local previous = Config.addLimited(state.powers, reward.id, Config.MAX_POWERS)
 		if previous == "invisibility" then
-			reveal()
+			reveal(state)
 		end
-		applyPowers()
-		local swapped = previous and " It replaced your last power." or ""
-		return reward.name .. " is now active! " .. reward.info .. "." .. swapped
+		applyPowers(state)
+		return reward.name .. " is now active!" .. (previous and " It replaced your last power." or "")
 	end
-	local _, humanoid = body()
+	local _, humanoid = body(state)
 	if humanoid then
 		humanoid.Health = humanoid.MaxHealth
 	end
 	return "You own everything - health restored!"
 end
 
-local function askQuestion(kind)
-	if not body() then
+local function askQuestion(state, kind)
+	local room = state.room
+	local _, _, root = body(state)
+	if not room or room.phase ~= "playing" or state.question or not root then
 		return
 	end
-	phase = "question"
-	setFrozen(true)
-	local question = drawQuestion()
-	questionId = questionId + 1
-	local current = { id = questionId }
-	activeQuestion = current
-	send("question", {
-		id = questionId,
-		reward = kind,
-		question = question.question,
-		choices = question.choices,
-		seconds = Config.ANSWER_SECONDS,
+	if #room.deck == 0 then
+		room.deck = Config.shuffle(table.clone(banks[room.topic]), math.random)
+	end
+	local question = Config.shuffleChoices(table.remove(room.deck), math.random)
+	state.questionId = state.questionId + 1
+	local current = { id = state.questionId }
+	state.question = current
+	root.Anchored = true
+	send(state, "question", {
+		id = current.id, reward = kind, question = question.question,
+		choices = question.choices, seconds = Config.ANSWER_SECONDS,
 	})
+	local function stillAsking()
+		local _, _, currentRoot = body(state)
+		return state.room == room and room.phase == "playing" and state.question == current and currentRoot == root
+	end
 	local deadline = os.clock() + Config.ANSWER_SECONDS
-	while not current.choice and os.clock() < deadline and body() do
+	while stillAsking() and not current.choice and os.clock() < deadline do
 		task.wait(0.1)
+	end
+	if not stillAsking() then
+		return
 	end
 	current.closed = true
+	local correct = current.choice == question.answer
 	local result = {
-		correct = current.choice == question.answer,
-		timedOut = current.choice == nil,
-		correctAnswer = question.choices[question.answer],
-		explanation = question.explanation,
+		correct = correct, timedOut = current.choice == nil,
+		correctAnswer = question.choices[question.answer], explanation = question.explanation,
 	}
-	local scare = Config.frightenSeconds(levelNumber)
-	if result.correct then
-		correctAnswers = correctAnswers + 1
-		result.message = grant(kind) .. "\n" .. progress()
-			.. "\nThe zombies will be scared of you for " .. scare .. " seconds!"
+	local scare = Config.frightenSeconds(room.levelNumber)
+	if correct then
+		room.correct = room.correct + 1
+		result.message = grant(state, kind) .. "\n" .. progress(room)
+			.. "\nZombies will flee from you for " .. scare .. " seconds!"
 	end
-	send("answer", result)
-	sendInventory()
-	-- The explanation stays up for as long as the player wants to read it.
-	while not current.continued and body() do
+	send(state, "answer", result)
+	sendInventory(state)
+	while stillAsking() and not current.continued do
 		task.wait(0.1)
 	end
-	activeQuestion = nil
-	send("questionEnd")
-	setFrozen(false)
-	phase = "playing"
-	if result.correct then
-		Zombies.frighten(scare)
-	end
-end
-
-action.OnServerEvent:Connect(function(player, kind, id, choice)
-	if player ~= hero then
+	if not stillAsking() then
 		return
 	end
-	if kind == "attack" then
-		attack()
-	elseif kind == "shockwave" then
-		shockwave()
-	elseif kind == "invisibility" then
-		vanish()
-	elseif kind == "teleport" then
-		teleport()
-	elseif kind == "medkit" then
-		useMedkit()
-	elseif kind == "lobby" then
-		wantsLobby = topic ~= nil
-	elseif activeQuestion and id == activeQuestion.id then
-		if kind == "continue" and activeQuestion.closed then
-			activeQuestion.continued = true
-		elseif kind == "answer" and not activeQuestion.closed and not activeQuestion.choice
-			and (choice == 1 or choice == 2 or choice == 3)
-		then
-			activeQuestion.choice = choice
-		end
+	state.question = nil
+	root.Anchored = false
+	if correct then
+		state.protectedUntil = os.clock() + scare
 	end
-end)
+	send(state, "questionEnd")
+end
 
-local nextSpawn = 0
-
-local ZOMBIE_GROUPS = {
+local groups = {
 	{ kind = "walker", name = "Zombie", count = "walkers" },
 	{ kind = "runner", name = "Runner", count = "runners" },
 	{ kind = "brute", name = "Brute", count = "brutes" },
 }
 
--- Spawns on a random street well away from the player's cell.
-local function spawnZombie(group, playerCell)
-	local cell = Maze.randomCell(maze, playerCell, {}, math.random, 3)
+local function spawnZombie(room, group, playerCell)
+	local cell = Maze.randomCell(room.maze, playerCell, {}, math.random, 3)
 	local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
-	local zombie = Zombies.spawn(level, group.name, Config.zombieStats(group.kind, levelNumber), Town.center(maze.size, cell) + offset)
-	zombie.kind = group.kind
+	local zombie = room.zombies.spawn(room.level, group.name, Config.zombieStats(group.kind, room.levelNumber), Town.center(room.maze.size, cell, nil, room.origin) + offset)
+	if zombie then
+		zombie.kind = group.kind
+	end
 end
 
-local function missingZombies()
-	local alive = {}
-	for zombie in pairs(Zombies.all()) do
+local function respawnZombies(room, playerCell)
+	if os.clock() < room.nextSpawn then
+		return
+	end
+	local alive, missing = {}, {}
+	for zombie in pairs(room.zombies.all()) do
 		alive[zombie.kind] = (alive[zombie.kind] or 0) + 1
 	end
-	local missing = {}
-	for _, group in ipairs(ZOMBIE_GROUPS) do
-		if (alive[group.kind] or 0) < Config.levels[levelNumber][group.count] then
+	for _, group in ipairs(groups) do
+		if (alive[group.kind] or 0) < Config.levels[room.levelNumber][group.count] then
 			table.insert(missing, group)
 		end
 	end
-	return missing
-end
-
--- Replaces fallen zombies one at a time so their numbers stay steady.
-local function respawnZombies(playerCell)
-	if os.clock() < nextSpawn then
-		return
-	end
-	local missing = missingZombies()
 	if #missing > 0 then
-		nextSpawn = os.clock() + Config.RESPAWN_SECONDS
-		spawnZombie(missing[math.random(#missing)], playerCell)
+		room.nextSpawn = os.clock() + Config.RESPAWN_SECONDS
+		spawnZombie(room, missing[math.random(#missing)], playerCell)
 	end
 end
 
-local function spawnZombies(start)
-	for _, group in ipairs(ZOMBIE_GROUPS) do
-		for _ = 1, Config.levels[levelNumber][group.count] do
-			spawnZombie(group, start)
-		end
-	end
-end
-
-local function addCrate(maze, crates, kind, avoid, goal)
-	local excluded = { [goal] = true }
-	for _, crate in ipairs(crates) do
+local function addCrate(room, kind, avoid)
+	local excluded = { [room.goal] = true }
+	for _, crate in ipairs(room.crates) do
 		excluded[crate.cell] = true
 	end
-	local cell = Maze.randomCell(maze, avoid, excluded, math.random)
+	local cell = Maze.randomCell(room.maze, avoid, excluded, math.random)
 	assert(cell, "No free street for a question crate")
-	local position = Town.center(maze.size, cell)
-	table.insert(crates, { kind = kind, cell = cell, position = position, part = Town.crate(level, position, kind) })
+	local position = Town.center(room.maze.size, cell, nil, room.origin)
+	table.insert(room.crates, { kind = kind, cell = cell, position = position, part = Town.crate(room.level, position, kind) })
 end
 
-local function waitForBody()
-	while true do
-		local character, humanoid, root = body()
-		if character and hero:FindFirstChildOfClass("Backpack") then
-			return character, humanoid, root
-		end
-		task.wait(0.2)
+local function preparePlayer(room, state)
+	local character, humanoid, root = body(state)
+	if not character or not state.player:FindFirstChildOfClass("Backpack") then
+		return
 	end
-end
-
--- Returns "cleared", "defeated" or "lobby".
-local function playLevel()
-	local settings = Config.levels[levelNumber]
-	phase = "loading"
-	wantsLobby = false
-	correctAnswers = 0
-	Zombies.killAll()
-	if level then
-		level:Destroy()
-	end
-	-- Few extra openings keep the streets maze-like, with dead ends to explore.
-	local mazeSize = topic == "coding" and settings.size - 1 or settings.size
-	maze = Maze.generate(mazeSize, math.random, 8)
-	reveal()
-	readyAt = {}
-	send("resetCooldowns")
-	local start = 1
-	local goal = Maze.hiddenGoal(maze, start, math.random)
-	level, walls = Town.build(maze, topic)
-	local goalPosition = Town.center(maze.size, goal)
-	Town.goal(level, goalPosition, settings.goal)
-
-	local character, humanoid, root = waitForBody()
-	-- Give a freshly loaded character a moment to settle before moving it.
-	task.wait(0.5)
-	local startPosition = Town.center(maze.size, start, 4)
-	local facing = maze.cells[start].E and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1)
-	character:PivotTo(CFrame.lookAt(startPosition, startPosition + facing))
-	root.Anchored = true
-	applyPowers()
+	state.placed = character
+	root.Anchored = false
+	room.spawnCount = (room.spawnCount or 0) + 1
+	local index = room.spawnCount - 1
+	local offset = Vector3.new((index % 3 - 1) * 3, 0, (math.floor(index / 3) % 3 - 1) * 3)
+	character:PivotTo(room.start + offset)
+	applyPowers(state)
 	humanoid.Health = humanoid.MaxHealth
-	giveTools()
-	if #weapons > 0 then
-		equip(weapons[#weapons])
+	giveTools(state)
+	if #state.weapons > 0 then
+		equip(state, state.weapons[#state.weapons])
 	end
-	sendInventory()
-	spawnZombies(start)
-	local crates = {}
-	-- One medkit and three weapon or power crates; a used crate is replaced by the same kind.
-	for _, kind in ipairs({ "weapon", "power", math.random(2) == 1 and "weapon" or "power", "medkit" }) do
-		addCrate(maze, crates, kind, start, goal)
+	sendInventory(state)
+	if room.phase == "playing" then
+		task.spawn(askQuestion, state, "weapon")
 	end
+end
 
+local function closeRoom(room)
+	room.active = false
+	room.phase = "closed"
+	room.zombies.killAll()
+	if room.level then
+		room.level:Destroy()
+		room.level = nil
+	end
+	if rooms[room.topic] == room then
+		rooms[room.topic] = nil
+	end
+end
+
+local function leaveRoom(state)
+	local room = state.room
+	if not room then
+		return
+	end
+	cancelQuestion(state)
+	resetInventory(state)
+	room.members[state.player] = nil
+	state.room = nil
+	state.placed = nil
+	state.player:SetAttribute("BrainQuestTopic", nil)
+	if not next(room.members) then
+		closeRoom(room)
+	end
+end
+
+local function startLevel(room)
+	if not room.active then
+		return
+	end
+	room.phase = "loading"
+	room.correct = 0
+	room.zombies.killAll()
+	if room.level then
+		room.level:Destroy()
+	end
+	local settings = Config.levels[room.levelNumber]
+	local size = room.topic == "coding" and settings.size - 1 or settings.size
+	room.maze = Maze.generate(size, math.random, 8)
+	room.goal = Maze.hiddenGoal(room.maze, 1, math.random)
+	room.level, room.walls = Town.build(room.maze, room.topic, room.origin)
+	room.goalPosition = Town.center(size, room.goal, nil, room.origin)
+	Town.goal(room.level, room.goalPosition, settings.goal)
+	local position = Town.center(size, 1, 4, room.origin)
+	local facing = room.maze.cells[1].E and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1)
+	room.start = CFrame.lookAt(position, position + facing)
+	room.crates = {}
+	room.nextSpawn = 0
+	for _, group in ipairs(groups) do
+		for _ = 1, settings[group.count] do
+			if not room.active then
+				return
+			end
+			spawnZombie(room, group, 1)
+		end
+	end
+	if not room.active then
+		return
+	end
+	for _, kind in ipairs({ "weapon", "power", math.random(2) == 1 and "weapon" or "power", "medkit" }) do
+		addCrate(room, kind, 1)
+	end
+	for _, state in pairs(room.members) do
+		cancelQuestion(state)
+		resetInventory(state)
+		state.placed = nil
+		preparePlayer(room, state)
+	end
 	for seconds = 4, 1, -1 do
-		status("Get ready... " .. seconds)
+		if not room.active then
+			return
+		end
+		for _, state in pairs(room.members) do
+			status(state, "Get ready... " .. seconds)
+		end
 		task.wait(1)
 	end
-	sendInventory()
-	if not wantsLobby then
-		askQuestion("weapon")
+	if not room.active then
+		return
 	end
-
-	local nextRegen = os.clock()
-	while true do
-		task.wait(0.15)
-		if wantsLobby then
-			return "lobby"
+	room.phase = "playing"
+	for _, state in pairs(room.members) do
+		if state.placed == state.player.Character then
+			task.spawn(askQuestion, state, "weapon")
 		end
-		local _, currentHumanoid, currentRoot = body()
-		if not currentRoot or currentHumanoid ~= humanoid then
-			return "defeated"
-		end
-		local position = currentRoot.Position
-		local toGoal = position - goalPosition
-		local atGoal = Vector3.new(toGoal.X, 0, toGoal.Z).Magnitude < 6
-		if atGoal and correctAnswers >= settings.correct then
-			return "cleared"
-		end
-		for index, crate in ipairs(crates) do
-			local offset = position - crate.position
-			if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4.5 then
-				table.remove(crates, index)
-				crate.part:Destroy()
-				-- Replace the same kind before asking, keeping both reward types available.
-				addCrate(maze, crates, crate.kind, Town.cellAt(maze.size, position), goal)
-				askQuestion(crate.kind)
-				break
-			end
-		end
-		respawnZombies(Town.cellAt(maze.size, currentRoot.Position))
-		Zombies.update(maze, currentRoot.Position, currentRoot.CFrame.LookVector, damageHero, os.clock() < hiddenUntil)
-		if has("regen") and os.clock() >= nextRegen then
-			nextRegen = os.clock() + 1
-			currentHumanoid.Health = math.min(currentHumanoid.MaxHealth, currentHumanoid.Health + 3)
-		end
-		status(atGoal and "LOCKED! Answer more questions"
-			or Zombies.frightened() and "The zombies are scared - get them!"
-			or "Survive!")
 	end
 end
 
-local function setupHero(player)
-	if not hero then
-		hero = player
-	end
-end
-
-Players.PlayerAdded:Connect(setupHero)
-Players.PlayerRemoving:Connect(function(player)
-	if player == hero then
-		hero = nil
-		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player then
-				setupHero(other)
-				break
-			end
-		end
+local _lobby, doors, lobbyStart = Lobby.build(function(player)
+	local state = states[player]
+	if state and not state.room then
+		send(state, "coffee")
 	end
 end)
-for _, player in ipairs(Players:GetPlayers()) do
-	setupHero(player)
-end
 
-local function resetInventory()
-	weapons = {}
-	powers = {}
-	medkits = 0
-	reveal()
-	removeTools()
-end
-
--- Waits in the office until the player walks up to a topic's door.
-local function enterLobby()
-	phase = "lobby"
-	Zombies.killAll()
-	if level then
-		level:Destroy()
+local function joinRoom(state, topic)
+	local room = rooms[topic]
+	local created = not room
+	if not room then
+		room = {
+			topic = topic, origin = origins[topic], zombies = Zombies.new(origins[topic]),
+			members = {}, levelNumber = 1, deck = {}, active = true, phase = "loading",
+		}
+		rooms[topic] = room
 	end
-	local doors, start
-	level, doors, start = Lobby.build(function(player)
-		if player == hero and phase == "lobby" then
-			send("coffee")
-		end
-	end)
-	resetInventory()
-	send("resetCooldowns")
-	local placed = nil
-	while true do
-		local character, humanoid, root = body()
-		if character and placed ~= character then
-			task.wait(0.5)
-			placed = character
-			root.Anchored = false
-			character:PivotTo(start)
-			applyPowers()
-			humanoid.Health = humanoid.MaxHealth
-			sendInventory()
-			send("lobby")
-		elseif character then
-			local chosen = Lobby.doorAt(doors, root.Position)
-			if chosen then
-				return chosen
-			end
-		end
-		task.wait(0.15)
+	state.room = room
+	state.placed = nil
+	state.player:SetAttribute("BrainQuestTopic", topic)
+	room.members[state.player] = state
+	if created then
+		task.spawn(startLevel, room)
+	elseif room.start then
+		preparePlayer(room, state)
 	end
 end
 
-while true do
-	while not hero do
-		task.wait(0.5)
+local function clearLevel(room)
+	if room.phase ~= "playing" then
+		return
 	end
-	if not topic then
-		topic = enterLobby()
-		levelNumber = 1
-		deck = {}
-	end
-	local outcome = playLevel()
-	phase = "between"
-	if outcome == "lobby" then
-		topic = nil
-	elseif outcome == "cleared" then
-		send("sound", "clear")
-		local _, _, root = body()
+	room.phase = "between"
+	room.zombies.killAll()
+	local final = room.levelNumber == #Config.levels
+	for _, state in pairs(room.members) do
+		cancelQuestion(state)
+		resetInventory(state)
+		local _, _, root = body(state)
 		if root then
 			root.Anchored = true
 		end
-		Zombies.killAll()
-		local final = levelNumber == #Config.levels
-		-- Every level starts from scratch.
-		resetInventory()
-		sendInventory()
-		for seconds = 6, 1, -1 do
-			status(final and "YOU SAVED THE TOWN!" or "LEVEL CLEARED!",
-				"All the zombies are down. " .. (final and "Back to the office in " or "Next in ") .. seconds .. " - your items reset")
-			task.wait(1)
+		send(state, "sound", "clear")
+	end
+	for seconds = 6, 1, -1 do
+		if not room.active then
+			return
 		end
-		if final then
-			topic = nil
-		else
-			levelNumber = levelNumber + 1
+		for _, state in pairs(room.members) do
+			status(state, final and "YOU SAVED THE TOWN!" or "LEVEL CLEARED!",
+				(final and "Back to the office in " or "Next level in ") .. seconds .. " - your items reset")
+		end
+		task.wait(1)
+	end
+	if not room.active then
+		return
+	end
+	if final then
+		local leaving = {}
+		for _, state in pairs(room.members) do
+			table.insert(leaving, state)
+		end
+		for _, state in ipairs(leaving) do
+			leaveRoom(state)
 		end
 	else
-		send("sound", "defeat")
-		Zombies.freeze()
-		local previous = hero and hero.Character
-		status("THE ZOMBIES GOT YOU!", "Your weapons, powers and medkits are gone. Restarting...")
-		resetInventory()
-		sendInventory()
-		-- Wait for the respawned character before rebuilding the level.
-		while hero and (hero.Character == previous or not body()) do
-			task.wait(0.2)
+		room.levelNumber = room.levelNumber + 1
+		startLevel(room)
+	end
+end
+
+action.OnServerEvent:Connect(function(player, kind, id, choice)
+	local state = states[player]
+	if not state then
+		return
+	end
+	if kind == "attack" then
+		attack(state)
+	elseif kind == "shockwave" then
+		shockwave(state)
+	elseif kind == "invisibility" then
+		vanish(state)
+	elseif kind == "teleport" then
+		teleport(state)
+	elseif kind == "medkit" then
+		useMedkit(state)
+	elseif kind == "lobby" then
+		leaveRoom(state)
+	elseif kind == "ready" then
+		sendInventory(state)
+		if not state.room then
+			send(state, "lobby")
+		end
+	elseif state.question and id == state.question.id then
+		if kind == "continue" and state.question.closed then
+			state.question.continued = true
+		elseif kind == "answer" and not state.question.closed and not state.question.choice
+			and (choice == 1 or choice == 2 or choice == 3)
+		then
+			state.question.choice = choice
 		end
 	end
+end)
+
+local function addPlayer(player)
+	states[player] = {
+		player = player, weapons = {}, powers = {}, medkits = 0, readyAt = {}, nextAttack = 0,
+		hiddenUntil = 0, hiddenParts = {}, protectedUntil = 0, questionId = 0, nextRegen = 0,
+	}
+end
+Players.PlayerAdded:Connect(addPlayer)
+Players.PlayerRemoving:Connect(function(player)
+	local state = states[player]
+	if state then
+		leaveRoom(state)
+		states[player] = nil
+	end
+end)
+for _, player in ipairs(Players:GetPlayers()) do
+	addPlayer(player)
+end
+
+while true do
+	for _, state in pairs(states) do
+		if not state.room then
+			local character, humanoid, root = body(state)
+			if character and state.placed ~= character then
+				state.placed = character
+				root.Anchored = false
+				character:PivotTo(lobbyStart)
+				applyPowers(state)
+				humanoid.Health = humanoid.MaxHealth
+				sendInventory(state)
+				send(state, "lobby")
+			elseif character then
+				local topic = Lobby.doorAt(doors, root.Position)
+				if topic then
+					joinRoom(state, topic)
+				end
+			end
+		end
+	end
+	for _, room in pairs(rooms) do
+		if room.phase == "playing" then
+			local targets, anyCell = {}, 1
+			for _, state in pairs(room.members) do
+				local character, humanoid, root = body(state)
+				if not character then
+					if state.placed then
+						cancelQuestion(state)
+						resetInventory(state)
+						state.placed = nil
+						send(state, "sound", "defeat")
+					end
+				elseif state.placed ~= character then
+					resetInventory(state)
+					preparePlayer(room, state)
+				else
+					local position = root.Position
+					local offset = position - room.goalPosition
+					local atGoal = Vector3.new(offset.X, 0, offset.Z).Magnitude < 6
+					if atGoal and room.correct >= Config.levels[room.levelNumber].correct then
+						task.spawn(clearLevel, room)
+						break
+					end
+					if not state.question then
+						for index, crate in ipairs(room.crates) do
+							local difference = position - crate.position
+							if Vector3.new(difference.X, 0, difference.Z).Magnitude < 4.5 then
+								table.remove(room.crates, index)
+								crate.part:Destroy()
+								addCrate(room, crate.kind, Town.cellAt(room.maze.size, position, room.origin))
+								task.spawn(askQuestion, state, crate.kind)
+								break
+							end
+						end
+					end
+					anyCell = Town.cellAt(room.maze.size, position, room.origin)
+					table.insert(targets, {
+						position = position, facing = root.CFrame.LookVector,
+						hidden = state.question ~= nil or os.clock() < state.hiddenUntil,
+						protected = os.clock() < state.protectedUntil,
+						damage = function(amount) damagePlayer(state, amount) end,
+					})
+					if has(state, "regen") and os.clock() >= state.nextRegen then
+						state.nextRegen = os.clock() + 1
+						humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 3)
+					end
+					status(state, atGoal and "LOCKED! Answer more questions"
+						or os.clock() < state.protectedUntil and "Zombies are fleeing from you!"
+						or "Survive!")
+				end
+			end
+			if room.phase == "playing" then
+				respawnZombies(room, anyCell)
+				room.zombies.update(room.maze, targets)
+			end
+		end
+	end
+	task.wait(0.15)
 end

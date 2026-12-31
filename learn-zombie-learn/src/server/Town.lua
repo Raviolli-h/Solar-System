@@ -43,12 +43,13 @@ local function decoration(parent, name, size, cframe, color, material)
 	return object
 end
 
-function Town.center(size, index, height)
+function Town.center(size, index, height, origin)
 	local x, y = Maze.coordinates(size, index)
-	return Vector3.new((x - 0.5) * CELL, height or 0, (y - 0.5) * CELL)
+	return Vector3.new((x - 0.5) * CELL, height or 0, (y - 0.5) * CELL) + (origin or Vector3.zero)
 end
 
-function Town.cellAt(size, position)
+function Town.cellAt(size, position, origin)
+	position = position - (origin or Vector3.zero)
 	local x = math.clamp(math.floor(position.X / CELL) + 1, 1, size)
 	local y = math.clamp(math.floor(position.Z / CELL) + 1, 1, size)
 	return Maze.index(size, x, y)
@@ -179,10 +180,10 @@ local function groundChip(folder, center)
 end
 
 -- Returns the level folder and the folder holding solid walls, used to block attacks.
-function Town.build(maze, topic)
+function Town.build(maze, topic, origin)
 	local size = maze.size
 	local level = Instance.new("Folder")
-	level.Name = "ZombieTown"
+	level.Name = "ZombieTown_" .. topic
 	local walls = Instance.new("Folder")
 	walls.Name = "Walls"
 	walls.Parent = level
@@ -271,6 +272,13 @@ function Town.build(maze, topic)
 		part(walls, "Corner", Vector3.new(THICKNESS, HEIGHT + 0.4, THICKNESS), CFrame.new(corner + Vector3.new(0, (HEIGHT + 0.4) / 2, 0)), rgb(96, 92, 98), Enum.Material.Cobblestone)
 		if count % 4 == 0 then
 			lamp(level, corner)
+		end
+	end
+	if origin then
+		for _, object in ipairs(level:GetDescendants()) do
+			if object:IsA("BasePart") then
+				object.CFrame = object.CFrame + origin
+			end
 		end
 	end
 	level.Parent = workspace

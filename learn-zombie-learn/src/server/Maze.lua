@@ -191,4 +191,19 @@ function Maze.nextCell(maze, cell, previous, target, random)
 	return best
 end
 
+-- Choose a neighboring street that increases the walking distance from a threat.
+function Maze.fleeCell(maze, cell, threat, random)
+	local distance = Maze.field(maze, threat)
+	local best, choices = -1, {}
+	for _, side in ipairs(SIDES) do
+		local neighbor = maze.cells[cell][side] and Maze.neighbor(maze.size, cell, side)
+		if neighbor and distance[neighbor] > best then
+			best, choices = distance[neighbor], { neighbor }
+		elseif neighbor and distance[neighbor] == best then
+			table.insert(choices, neighbor)
+		end
+	end
+	return #choices > 0 and choices[random(#choices)] or cell
+end
+
 return Maze

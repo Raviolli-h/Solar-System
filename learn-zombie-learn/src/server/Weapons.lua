@@ -85,6 +85,7 @@ function Weapons.create(definition, slot)
 	local tool = Instance.new("Tool")
 	tool.Name = definition.name
 	tool.CanBeDropped = false
+	tool:SetAttribute("BrainQuestWeapon", true)
 	tool:SetAttribute("Slot", slot)
 	tool:SetAttribute("Cooldown", definition.cooldown)
 	tool:SetAttribute("Style", definition.style)
