@@ -10,7 +10,6 @@ local Town = require(script.Parent.Town)
 local Weapons = require(script.Parent.Weapons)
 local Zombies = require(script.Parent.Zombies)
 local questions = require(script.Parent.Questions)
-local reasons = require(script.Parent.Reasons)
 local fpgaQuestions = require(script.Parent.FpgaQuestions)
 local Lobby = require(script.Parent.Lobby)
 local banks = { networking = questions, fpga = fpgaQuestions }
@@ -444,9 +443,6 @@ local function askQuestion(kind)
 		correctAnswers = correctAnswers + 1
 		result.message = grant(kind) .. "\n" .. progress()
 			.. "\nThe zombies will be scared of you for " .. scare .. " seconds!"
-	elseif current.choice then
-		result.yourAnswer = question.choices[current.choice]
-		result.whyWrong = question.reasons and question.reasons[result.yourAnswer] or reasons[result.yourAnswer]
 	end
 	send("answer", result)
 	sendInventory()
@@ -546,10 +542,9 @@ local function addCrate(maze, crates, kind, avoid, goal)
 		excluded[crate.cell] = true
 	end
 	local cell = Maze.randomCell(maze, avoid, excluded, math.random)
-	if cell then
-		local position = Town.center(maze.size, cell)
-		table.insert(crates, { kind = kind, cell = cell, position = position, part = Town.crate(level, position, kind) })
-	end
+	assert(cell, "No free street for a question crate")
+	local position = Town.center(maze.size, cell)
+	table.insert(crates, { kind = kind, cell = cell, position = position, part = Town.crate(level, position, kind) })
 end
 
 local function waitForBody()
@@ -634,9 +629,9 @@ local function playLevel()
 			if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4.5 then
 				table.remove(crates, index)
 				crate.part:Destroy()
-				askQuestion(crate.kind)
-				-- Right or wrong, another crate appears so questions never run out.
+				-- Replace the same kind before asking, keeping both reward types available.
 				addCrate(maze, crates, crate.kind, Town.cellAt(maze.size, position), goal)
+				askQuestion(crate.kind)
 				break
 			end
 		end

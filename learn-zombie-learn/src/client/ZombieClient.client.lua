@@ -648,9 +648,6 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 			detail.Text = detail.Text .. "\n\n" .. data.message
 		else
 			kicker.Text = data.timedOut and "TIME'S UP" or "YOU GOT IT WRONG"
-			if data.whyWrong then
-				detail.Text = "You chose: " .. data.yourAnswer .. "\nWhy it is wrong: " .. data.whyWrong .. "\n\n" .. detail.Text
-			end
 		end
 		continueButton.Visible = true
 		reviewingSince = os.clock()
