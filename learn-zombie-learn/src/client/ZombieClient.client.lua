@@ -118,7 +118,7 @@ local function playEffect(name)
 	end
 end
 
-local audioControls = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(184, 26), BackgroundTransparency = 1 }, gui)
+local audioControls = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 164), Size = UDim2.fromOffset(184, 26), BackgroundTransparency = 1 }, gui)
 make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, audioControls)
 local musicButton = panel("TextButton", { LayoutOrder = 1, Size = UDim2.fromOffset(90, 26), BackgroundTransparency = 0.25, Text = "MUSIC: ON", TextColor3 = white, TextSize = 11, Font = Enum.Font.GothamBold }, audioControls)
 local effectsButton = panel("TextButton", { LayoutOrder = 2, Size = UDim2.fromOffset(90, 26), BackgroundTransparency = 0.25, Text = "SFX: ON", TextColor3 = white, TextSize = 11, Font = Enum.Font.GothamBold }, audioControls)
@@ -211,7 +211,7 @@ local kicker = label(card, UDim2.new(1, -150, 0, 20), UDim2.fromOffset(18, 12), 
 local countdown = label(card, UDim2.fromOffset(130, 20), UDim2.new(1, -148, 0, 12), gold, 13)
 countdown.TextXAlignment = Enum.TextXAlignment.Right
 local questionText = label(card, UDim2.new(1, -36, 0, 62), UDim2.fromOffset(18, 38), white, 18)
-local detail = label(card, UDim2.new(1, -36, 0, 240), UDim2.fromOffset(18, 100), muted, 14)
+local detail = label(card, UDim2.new(1, -36, 0, 240), UDim2.fromOffset(18, 100), white, 14)
 detail.TextYAlignment = Enum.TextYAlignment.Top
 local continueButton = panel("TextButton", { Position = UDim2.fromOffset(18, 346), Size = UDim2.new(1, -36, 0, 40), BackgroundColor3 = darkGreen, Text = "PRESS ANY KEY OR CLICK TO CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
 local choiceButtons = {}
