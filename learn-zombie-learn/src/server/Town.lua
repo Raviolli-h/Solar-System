@@ -12,6 +12,13 @@ Town.CELL = CELL
 local rgb = Color3.fromRGB
 local HOUSE_COLORS = { rgb(214, 126, 98), rgb(122, 162, 196), rgb(226, 204, 150), rgb(150, 180, 140), rgb(188, 156, 196), rgb(220, 220, 214) }
 local ROOF_COLORS = { rgb(112, 52, 46), rgb(58, 66, 84), rgb(92, 70, 52) }
+local THEMES = {
+	maths = { ground = rgb(74, 59, 76), wall = rgb(117, 75, 58), accent = rgb(255, 185, 90), houses = { rgb(210, 154, 104), rgb(180, 113, 90), rgb(229, 193, 145) } },
+	english = { ground = rgb(77, 60, 75), wall = rgb(110, 63, 85), accent = rgb(255, 155, 190), houses = { rgb(190, 126, 147), rgb(219, 180, 163), rgb(152, 112, 144) } },
+	geography = { ground = rgb(58, 100, 112), wall = rgb(42, 91, 103), accent = rgb(110, 220, 245), houses = { rgb(110, 163, 160), rgb(210, 194, 146), rgb(128, 174, 193) } },
+	science = { ground = rgb(68, 96, 76), wall = rgb(56, 103, 70), accent = rgb(155, 245, 120), houses = { rgb(154, 197, 149), rgb(192, 213, 181), rgb(104, 162, 147) } },
+	coding = { ground = rgb(51, 49, 80), wall = rgb(70, 53, 105), accent = rgb(185, 150, 255), houses = { rgb(111, 93, 150), rgb(142, 126, 181), rgb(82, 99, 145) } },
+}
 
 local function part(parent, name, size, cframe, color, material)
 	local object = Instance.new("Part")
@@ -47,8 +54,9 @@ function Town.cellAt(size, position)
 end
 
 -- A wall segment runs along the local X axis of base.
-local function house(folder, base, length)
-	local color = HOUSE_COLORS[math.random(#HOUSE_COLORS)]
+local function house(folder, base, length, theme)
+	local colors = theme and theme.houses or HOUSE_COLORS
+	local color = colors[math.random(#colors)]
 	part(folder, "House", Vector3.new(length, HEIGHT, THICKNESS), base * CFrame.new(0, HEIGHT / 2, 0), color, Enum.Material.Brick)
 	local roof = ROOF_COLORS[math.random(#ROOF_COLORS)]
 	for _, side in ipairs({ -1, 1 }) do
@@ -100,11 +108,59 @@ end
 
 -- A plain wall carrying a hint poster on both sides.
 local function posterWall(folder, base, length, topic, number)
-	local accent = topic == "fpga" and rgb(36, 92, 62) or rgb(44, 66, 104)
+	local accent = THEMES[topic] and THEMES[topic].wall or topic == "fpga" and rgb(36, 92, 62) or rgb(44, 66, 104)
 	part(folder, "PosterWall", Vector3.new(length, HEIGHT, THICKNESS - 3), base * CFrame.new(0, HEIGHT / 2, 0), accent)
 	local face = (THICKNESS - 3) / 2 + 0.2
 	Posters.hang(folder, topic, number, base * CFrame.new(0, 5.4, -face))
 	Posters.hang(folder, topic, number + 1, base * CFrame.new(0, 5.4, face) * CFrame.Angles(0, math.pi, 0))
+end
+
+local function landmarkText(parent, content, color)
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Front
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 32
+	surface.LightInfluence = 0
+	surface.Parent = parent
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Text = content
+	text.TextColor3 = color
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBlack
+	text.Parent = surface
+end
+
+local function landmark(folder, topic, center, index, theme)
+	local base = CFrame.new(center + Vector3.new(9, 0, 9))
+	if topic == "maths" then
+		local block = decoration(folder, "NumberBlock", Vector3.new(4, 4, 4), base * CFrame.new(0, 2, 0), theme.wall)
+		landmarkText(block, ({ "+", "×", "÷", "=" })[(math.floor(index / 4) % 4) + 1], theme.accent)
+	elseif topic == "english" then
+		for row = 1, 3 do
+			local book = decoration(folder, "Book", Vector3.new(5 - row * 0.3, 0.8, 3.2), base * CFrame.new(0, row * 0.85, 0), row == 2 and theme.accent or theme.wall)
+			landmarkText(book, row == 2 and "WORDS" or "READ", rgb(255, 245, 225))
+		end
+	elseif topic == "geography" then
+		decoration(folder, "GlobeStand", Vector3.new(2.5, 0.5, 2.5), base * CFrame.new(0, 0.25, 0), theme.wall, Enum.Material.Metal)
+		decoration(folder, "GlobeStem", Vector3.new(0.5, 1.5, 0.5), base * CFrame.new(0, 1.2, 0), theme.accent, Enum.Material.Metal)
+		local globe = decoration(folder, "Globe", Vector3.new(4, 4, 4), base * CFrame.new(0, 3.8, 0), rgb(64, 148, 212))
+		globe.Shape = Enum.PartType.Ball
+		local land = decoration(folder, "Land", Vector3.new(2, 1.4, 0.2), base * CFrame.new(0, 4.1, -2), rgb(107, 200, 125))
+		land.Shape = Enum.PartType.Ball
+	elseif topic == "science" then
+		decoration(folder, "MoleculeStem", Vector3.new(0.3, 3, 0.3), base * CFrame.new(0, 1.5, 0), theme.wall, Enum.Material.Metal)
+		for _, atom in ipairs({ { 0, 4, 0, 2.4 }, { -2, 3, 0, 1.4 }, { 2, 3, 0, 1.4 } }) do
+			local ball = decoration(folder, "Atom", Vector3.new(atom[4], atom[4], atom[4]), base * CFrame.new(atom[1], atom[2], atom[3]), atom[1] == 0 and theme.accent or rgb(235, 245, 250), Enum.Material.Neon)
+			ball.Shape = Enum.PartType.Ball
+		end
+		decoration(folder, "Bond", Vector3.new(4, 0.3, 0.3), base * CFrame.new(0, 3.25, 0), theme.wall, Enum.Material.Metal)
+	elseif topic == "coding" then
+		decoration(folder, "TerminalStand", Vector3.new(0.5, 2, 0.5), base * CFrame.new(0, 1, 0), theme.wall, Enum.Material.Metal)
+		local screen = decoration(folder, "CodeScreen", Vector3.new(5, 3, 0.4), base * CFrame.new(0, 3.4, 0), rgb(20, 23, 42))
+		landmarkText(screen, "01  < >  10", theme.accent)
+	end
 end
 
 -- A large flat microchip set into the ground of an FPGA street.
@@ -130,12 +186,16 @@ function Town.build(maze, topic)
 
 	local span = size * CELL
 	local circuit = topic == "fpga"
-	part(level, "Ground", Vector3.new(span + 40, 2, span + 40), CFrame.new(span / 2, -1, span / 2), circuit and rgb(22, 66, 46) or rgb(70, 72, 78), circuit and Enum.Material.SmoothPlastic or Enum.Material.Asphalt)
+	local theme = THEMES[topic]
+	part(level, "Ground", Vector3.new(span + 40, 2, span + 40), CFrame.new(span / 2, -1, span / 2), theme and theme.ground or circuit and rgb(22, 66, 46) or rgb(70, 72, 78), circuit and Enum.Material.SmoothPlastic or Enum.Material.Asphalt)
 	for index = 1, size * size do
 		local center = Town.center(size, index, 0.06)
 		for offset = -6, 6, 6 do
 			-- Road paint, or copper traces on the circuit board.
-			decoration(level, "RoadLine", Vector3.new(0.5, 0.1, circuit and 6 or 2.5), CFrame.new(center + Vector3.new(0, 0, offset)), rgb(232, 200, 90), circuit and Enum.Material.Metal or nil)
+			decoration(level, "RoadLine", Vector3.new(0.5, 0.1, circuit and 6 or 2.5), CFrame.new(center + Vector3.new(0, 0, offset)), theme and theme.accent or rgb(232, 200, 90), circuit and Enum.Material.Metal or nil)
+		end
+		if theme and index % 4 == 2 then
+			landmark(level, topic, center, index, theme)
 		end
 		if circuit then
 			for _, x in ipairs({ -7, 7 }) do
@@ -161,7 +221,7 @@ function Town.build(maze, topic)
 			posterWall(walls, base, length, topic, posters * 2 + 1)
 			posters = posters + 1
 		elseif style <= 7 then
-			house(walls, base, length)
+			house(walls, base, length, theme)
 		elseif style <= 8 then
 			hedge(walls, base, length)
 		else

@@ -21,6 +21,36 @@ local POSTERS = {
 		{ title = "TIMING", art = "CLK  ___/‾‾‾\\___/‾‾‾\nD    ==X=====X====\n      setup│hold", fact = "Keep data stable around the clock edge." },
 		{ title = "STATE MACHINE", art = "(IDLE)──start──>(RUN)\n  ^               │\n  └──── done ─────┘", fact = "State changes are usually clocked." },
 	},
+	maths = {
+		{ title = "FRACTIONS", art = "1/2 = 2/4 = 4/8\n\n3/4 of 20 = 15", fact = "Equivalent fractions represent the same amount." },
+		{ title = "AREA & PERIMETER", art = "  8 cm\n┌────────┐\n│        │ 3 cm\n└────────┘", fact = "Area: 8 × 3 = 24 cm². Perimeter: 22 cm." },
+		{ title = "PLACE VALUE", art = "THOUSANDS  HUNDREDS\n    7          3\n\n7,300", fact = "The position of a digit determines its value." },
+		{ title = "PERCENTAGES", art = "100% = WHOLE\n 50% = HALF\n 25% = QUARTER", fact = "Percent means out of one hundred." },
+	},
+	english = {
+		{ title = "WORD CLASSES", art = "NOUN   person or thing\nVERB   action or state\nADJECTIVE   describes", fact = "A quick fox runs: fox is the noun." },
+		{ title = "PUNCTUATION", art = "Question?   Stop.\n\"Speech\"    Pause,\nPossession: dog's", fact = "Punctuation helps make meaning clear." },
+		{ title = "INFERENCE", art = "CLUE + WHAT YOU KNOW\n       = INFERENCE", fact = "Use clues in the text to support your ideas." },
+		{ title = "VOCABULARY", art = "huge = enormous\n\nmodern ≠ ancient", fact = "Synonyms have similar meanings; antonyms are opposites." },
+	},
+	geography = {
+		{ title = "COMPASS", art = "       N\n       ↑\n   W ← + → E\n       ↓\n       S", fact = "North and south are opposite directions." },
+		{ title = "OUR PLANET", art = "  NORTH\n ─ EQUATOR ─\n  SOUTH", fact = "The equator divides Earth into two hemispheres." },
+		{ title = "SOLAR SYSTEM", art = "SUN → EARTH → MARS\n\nEarth spins once a day.", fact = "Earth rotates, creating day and night." },
+		{ title = "HUMAN BODY", art = "HEART → BLOOD\nLUNGS → OXYGEN\nSKULL → BRAIN", fact = "The heart pumps blood around the body." },
+	},
+	science = {
+		{ title = "PLANTS", art = "    LEAVES\n      │\n     STEM\n     ROOTS", fact = "Roots absorb water and minerals from soil." },
+		{ title = "MAGNETS", art = "[ N | S ]\n\nN ↔ N    N →← S", fact = "Like poles repel; opposite poles attract." },
+		{ title = "STATES OF MATTER", art = "SOLID → LIQUID → GAS\n       heating →", fact = "Melting and evaporation are changes of state." },
+		{ title = "CIRCUITS", art = " ┌──( BULB )──┐\n │            │\n └── + | | - ─┘", fact = "A bulb needs a complete circuit." },
+	},
+	coding = {
+		{ title = "SEQUENCES", art = "2 → 4 → 6 → 8 → ?\n\nADD 2", fact = "Look for a rule that repeats." },
+		{ title = "ALGORITHMS", art = "START\n  ↓\nFOLLOW THE STEPS\n  ↓\nFINISH", fact = "An algorithm is a sequence of instructions." },
+		{ title = "LOOPS", art = "REPEAT 3 TIMES:\n  MOVE FORWARD", fact = "A loop repeats instructions." },
+		{ title = "STAY SAFE ONLINE", art = "PAUSE → CHECK → ASK\n\nKEEP DETAILS PRIVATE", fact = "Tell a trusted adult about suspicious messages." },
+	},
 }
 
 local function text(parent, position, size, content, color, font, textSize)
@@ -44,7 +74,12 @@ end
 -- Hangs poster number index (wrapping round) with its readable side along cframe's look direction.
 function Posters.hang(parent, topic, index, cframe)
 	local data = POSTERS[topic][(index - 1) % #POSTERS[topic] + 1]
-	local accent = topic == "fpga" and rgb(110, 255, 150) or rgb(100, 200, 255)
+	local colors = {
+		fpga = rgb(110, 255, 150), networking = rgb(100, 200, 255),
+		maths = rgb(255, 185, 90), english = rgb(255, 155, 190),
+		geography = rgb(110, 220, 245), science = rgb(155, 245, 120), coding = rgb(185, 150, 255),
+	}
+	local accent = colors[topic]
 
 	local board = Instance.new("Part")
 	board.Name = "Poster"

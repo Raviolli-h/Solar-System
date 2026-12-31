@@ -1,6 +1,6 @@
 # Learn Zombie Learn
 
-A single-player Roblox zombie game that teaches networking. Explore a large maze of streets and houses to discover the hidden trophy (or big red button); there is no beacon showing where it is. Reaching it drops every zombie in town and unlocks the next of five levels, each bigger than the last.
+A single-player Roblox zombie game with subject-based quizzes. Explore a large maze of streets and houses to discover the hidden trophy (or big red button); there is no beacon showing where it is. Reaching it drops every zombie in town and unlocks the next of five levels, each bigger than the last.
 
 ## Play
 
@@ -10,8 +10,13 @@ You start in an office lobby. Walk up to a door to choose your topic:
 
 - **Networking** (blue door): 100 questions.
 - **FPGA / VHDL** (green door): VHDL, flip-flops, LUTs, timing and state machines.
+- **Maths**: KS2-style arithmetic, fractions, measures, geometry and reasoning.
+- **English**: grammar, punctuation, vocabulary, reading and inference.
+- **Our World**: geography, flags, capitals, space, animals and the human body.
+- **Science**: KS2-style plants, magnets, forces, materials, circuits and living things.
+- **Coding**: sequences, logic, basic programming and online safety.
 
-Each topic has hint posters on the maze walls, and the FPGA streets are a circuit board with giant chips. Press **L** twice to go back to the office. Finishing level 5 also returns you there.
+Each topic has its own hint posters and scenery; coding levels have slightly smaller mazes. Press **L** twice to go back to the office. Finishing level 5 also returns you there.
 
 ## Controls
 
@@ -65,7 +70,7 @@ Unlike the ghosts, they measure distance along the streets rather than in a stra
 
 ## Editing
 
-Balance and levels are in `src/shared/Config.lua`; questions are in `src/server/Questions.lua` and `src/server/FpgaQuestions.lua`, and posters are in `src/server/Posters.lua`. Rebuild with [Rojo](https://rojo.space/):
+Balance and levels are in `src/shared/Config.lua`; questions are in `src/server/Questions.lua`, `src/server/FpgaQuestions.lua` and `src/server/SchoolQuestions.lua`, and posters are in `src/server/Posters.lua`. Rebuild with [Rojo](https://rojo.space/):
 
 ```sh
 rojo build default.project.json -o LearnZombieLearn.rbxl

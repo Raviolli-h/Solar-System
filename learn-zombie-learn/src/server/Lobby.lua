@@ -3,7 +3,7 @@ local Posters = require(script.Parent.Posters)
 
 local Lobby = {}
 
-local WIDTH, DEPTH, HEIGHT = 96, 72, 20
+local WIDTH, DEPTH, HEIGHT = 160, 72, 20
 local DOOR_REACH = 4.5
 local rgb = Color3.fromRGB
 
@@ -154,7 +154,7 @@ function Lobby.build()
 		end
 	end
 
-	for _, x in ipairs({ -28, 0, 28 }) do
+	for _, x in ipairs({ -60, -30, 0, 30, 60 }) do
 		for _, z in ipairs({ -18, 14 }) do
 			decoration(folder, "LightBar", Vector3.new(14, 0.3, 1.2), CFrame.new(x, HEIGHT - 1, z), rgb(255, 244, 220), Enum.Material.Neon)
 			glow(folder, Vector3.new(x, HEIGHT - 3, z), rgb(255, 236, 205), 34)
@@ -165,7 +165,7 @@ function Lobby.build()
 		desk(folder, CFrame.new(x, 0, -6))
 		desk(folder, CFrame.new(x, 0, -22))
 	end
-	for _, plantAt in ipairs({ Vector3.new(-43, 0, 31), Vector3.new(43, 0, 31), Vector3.new(-43, 0, -31), Vector3.new(43, 0, -31) }) do
+	for _, plantAt in ipairs({ Vector3.new(-75, 0, 31), Vector3.new(75, 0, 31), Vector3.new(-75, 0, -31), Vector3.new(75, 0, -31) }) do
 		plant(folder, plantAt)
 	end
 
@@ -179,14 +179,17 @@ function Lobby.build()
 
 	-- Facing into the room from the back wall means turning round (pi).
 	sign(folder, Vector3.new(34, 4, 0.3), CFrame.new(0, 16, -DEPTH / 2 + 0.8) * CFrame.Angles(0, math.pi, 0), "LEARN ZOMBIE LEARN  HQ", rgb(140, 235, 110))
-	sign(folder, Vector3.new(14, 6, 0.3), CFrame.new(0, 8, DEPTH / 2 - 1), "WALK UP TO A DOOR\nTO CHOOSE YOUR TOPIC", rgb(30, 40, 60), rgb(250, 250, 250))
-
 	local doors = {
-		{ topic = "networking", position = door(folder, -22, "NETWORKING", "Routers, ports and protocols", rgb(90, 190, 255)) },
-		{ topic = "fpga", position = door(folder, 22, "FPGA / VHDL", "Flip-flops, LUTs and timing", rgb(100, 255, 140)) },
+		{ topic = "maths", position = door(folder, -60, "MATHS", "KS2 SATs practice", rgb(255, 185, 90)) },
+		{ topic = "english", position = door(folder, -40, "ENGLISH", "Words and reading", rgb(255, 155, 190)) },
+		{ topic = "geography", position = door(folder, -20, "OUR WORLD", "Geography and facts", rgb(110, 220, 245)) },
+		{ topic = "science", position = door(folder, 0, "SCIENCE", "Plants to magnets", rgb(155, 245, 120)) },
+		{ topic = "coding", position = door(folder, 20, "CODING", "Logic and online safety", rgb(185, 150, 255)) },
+		{ topic = "networking", position = door(folder, 40, "NETWORKING", "Routers and protocols", rgb(90, 190, 255)) },
+		{ topic = "fpga", position = door(folder, 60, "FPGA / VHDL", "Flip-flops and timing", rgb(100, 255, 140)) },
 	}
-	serverRack(folder, CFrame.new(-36, 0, 32))
-	giantChip(folder, CFrame.new(36, 0, 31))
+	serverRack(folder, CFrame.new(-70, 0, 31))
+	giantChip(folder, CFrame.new(70, 0, 31))
 	Posters.hang(folder, "networking", 1, CFrame.new(-WIDTH / 2 + 1, 8, 27) * CFrame.Angles(0, -math.pi / 2, 0))
 	Posters.hang(folder, "fpga", 1, CFrame.new(WIDTH / 2 - 1, 8, 27) * CFrame.Angles(0, math.pi / 2, 0))
 

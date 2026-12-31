@@ -87,6 +87,25 @@ for index, question in ipairs(fpga) do
 	assert(question.choices[2] ~= question.choices[3], "Repeated choice in FPGA question " .. index)
 end
 
+local school = require("../src/server/SchoolQuestions")
+for topic, minimum in pairs({ maths = 25, english = 25, geography = 25, science = 25, coding = 18 }) do
+	local bank = school[topic]
+	assert(bank and #bank >= minimum, "Missing questions for " .. topic)
+	local topicSeen = {}
+	for index, question in ipairs(bank) do
+		assert(not topicSeen[question.question], "Repeated " .. topic .. " question " .. index)
+		topicSeen[question.question] = true
+		assert(#question.choices == 3 and question.choices[question.answer], "Invalid answer in " .. topic .. " question " .. index)
+		assert(question.choices[1] ~= question.choices[2] and question.choices[1] ~= question.choices[3]
+			and question.choices[2] ~= question.choices[3], "Repeated choice in " .. topic .. " question " .. index)
+		assert(#question.explanation > 0, "Missing explanation in " .. topic .. " question " .. index)
+		for _ = 1, 5 do
+			local shuffled = Config.shuffleChoices(question, random)
+			assert(shuffled.choices[shuffled.answer] == question.choices[question.answer], "Wrong shuffled answer in " .. topic)
+		end
+	end
+end
+
 -- Every wrong choice can be explained.
 local reasons = require("../src/server/Reasons")
 for _, question in ipairs(questions) do

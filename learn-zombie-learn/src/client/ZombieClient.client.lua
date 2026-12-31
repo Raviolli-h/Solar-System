@@ -574,7 +574,7 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		end
 		title.Text = "THE OFFICE"
 		message.Text = "Pick a topic"
-		objective.Text = "Walk up to a door: Networking or FPGA / VHDL"
+		objective.Text = "Walk up to a topic door to begin"
 		zombieCount.Text = ""
 		officeButton.Visible = false
 	elseif kind == "inventory" then

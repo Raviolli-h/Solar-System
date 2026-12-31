@@ -11,8 +11,13 @@ local Weapons = require(script.Parent.Weapons)
 local Zombies = require(script.Parent.Zombies)
 local questions = require(script.Parent.Questions)
 local fpgaQuestions = require(script.Parent.FpgaQuestions)
+local schoolQuestions = require(script.Parent.SchoolQuestions)
 local Lobby = require(script.Parent.Lobby)
-local banks = { networking = questions, fpga = fpgaQuestions }
+local banks = {
+	networking = questions, fpga = fpgaQuestions,
+	maths = schoolQuestions.maths, english = schoolQuestions.english, geography = schoolQuestions.geography,
+	science = schoolQuestions.science, coding = schoolQuestions.coding,
+}
 
 local remotes = Instance.new("Folder")
 remotes.Name = "ZombieRemotes"
@@ -567,20 +572,21 @@ local function playLevel()
 		level:Destroy()
 	end
 	-- Few extra openings keep the streets maze-like, with dead ends to explore.
-	maze = Maze.generate(settings.size, math.random, 8)
+	local mazeSize = topic == "coding" and settings.size - 1 or settings.size
+	maze = Maze.generate(mazeSize, math.random, 8)
 	reveal()
 	readyAt = {}
 	send("resetCooldowns")
 	local start = 1
 	local goal = Maze.hiddenGoal(maze, start, math.random)
 	level, walls = Town.build(maze, topic)
-	local goalPosition = Town.center(settings.size, goal)
+	local goalPosition = Town.center(maze.size, goal)
 	Town.goal(level, goalPosition, settings.goal)
 
 	local character, humanoid, root = waitForBody()
 	-- Give a freshly loaded character a moment to settle before moving it.
 	task.wait(0.5)
-	local startPosition = Town.center(settings.size, start, 4)
+	local startPosition = Town.center(maze.size, start, 4)
 	local facing = maze.cells[start].E and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1)
 	character:PivotTo(CFrame.lookAt(startPosition, startPosition + facing))
 	root.Anchored = true
