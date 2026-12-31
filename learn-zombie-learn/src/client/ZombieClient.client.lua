@@ -5,6 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("ZombieShared"):WaitForChild("Config"))
@@ -204,19 +205,29 @@ for order, ability in ipairs(abilities) do
 	ability.readyAt = 0
 end
 
-local card = panel("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -32, 0, 400), ZIndex = 5 }, gui)
+local card = panel("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -24, 1, -20), ZIndex = 5 }, gui)
 make("UISizeConstraint", { MaxSize = Vector2.new(560, 400) }, card)
 make("UIStroke", { Color = green, Thickness = 2 }, card)
-local kicker = label(card, UDim2.new(1, -150, 0, 20), UDim2.fromOffset(18, 12), green, 13)
-local countdown = label(card, UDim2.fromOffset(130, 20), UDim2.new(1, -148, 0, 12), gold, 13)
+local kicker = label(card, UDim2.new(1, -142, 0, 20), UDim2.fromOffset(12, 8), green, 13)
+local countdown = label(card, UDim2.fromOffset(120, 20), UDim2.new(1, -132, 0, 8), gold, 13)
 countdown.TextXAlignment = Enum.TextXAlignment.Right
-local questionText = label(card, UDim2.new(1, -36, 0, 62), UDim2.fromOffset(18, 38), white, 18)
-local detail = label(card, UDim2.new(1, -36, 0, 240), UDim2.fromOffset(18, 100), white, 14)
+local questionText = label(card, UDim2.new(1, -24, 0.2, 0), UDim2.new(0, 12, 0.09, 0), white, 18)
+questionText.TextScaled = true
+make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, questionText)
+local detailScroll = make("ScrollingFrame", {
+	Position = UDim2.new(0, 12, 0.31, 0), Size = UDim2.new(1, -24, 0.53, 0),
+	BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.fromOffset(0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 5, ZIndex = 6,
+}, card)
+local detail = label(detailScroll, UDim2.new(1, -8, 0, 0), UDim2.fromOffset(0, 0), white, 14)
+detail.AutomaticSize = Enum.AutomaticSize.Y
+detail.ZIndex = 7
 detail.TextYAlignment = Enum.TextYAlignment.Top
-local continueButton = panel("TextButton", { Position = UDim2.fromOffset(18, 346), Size = UDim2.new(1, -36, 0, 40), BackgroundColor3 = darkGreen, Text = "PRESS ANY KEY OR CLICK TO CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
+local continueButton = panel("TextButton", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -8), Size = UDim2.new(1, -24, 0, 38), BackgroundColor3 = darkGreen, Text = "TAP OR PRESS A KEY TO CONTINUE", TextColor3 = white, TextSize = 14, Font = Enum.Font.GothamBold }, card)
 local choiceButtons = {}
 for index = 1, 3 do
-	choiceButtons[index] = panel("TextButton", { Position = UDim2.fromOffset(18, 106 + (index - 1) * 62), Size = UDim2.new(1, -36, 0, 52), BackgroundColor3 = buttonColor, TextColor3 = white, TextSize = 14, TextWrapped = true, Font = Enum.Font.GothamMedium }, card)
+	choiceButtons[index] = panel("TextButton", { Position = UDim2.new(0, 12, 0.3 + (index - 1) * 0.18, 0), Size = UDim2.new(1, -24, 0.16, 0), BackgroundColor3 = buttonColor, TextColor3 = white, TextScaled = true, TextWrapped = true, Font = Enum.Font.GothamMedium }, card)
+	make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 10 }, choiceButtons[index])
 end
 -- Card children must draw above the card itself.
 for _, child in ipairs(card:GetChildren()) do
@@ -257,18 +268,26 @@ local dismissInputs = {
 	[Enum.UserInputType.Touch] = true,
 	[Enum.UserInputType.Gamepad1] = true,
 }
+local function dismissReview()
+	if reviewingSince and os.clock() - reviewingSince > 0.5 then
+		reviewingSince = nil
+		card.Visible = false
+		playerAction:FireServer("continue", currentQuestion)
+	end
+end
+continueButton.Activated:Connect(dismissReview)
 
 local activeSwings = {}
 local function findShoulder(character, side)
 	-- R15 keeps shoulder joints in the arms; newer avatars use AnimationConstraint.
-	local joint = character:FindFirstChild(side .. "Shoulder", true)
+	local joint = character:FindFirstChild(side .. "Shoulder", true) or character:FindFirstChild(side .. " Shoulder", true)
 	if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
 		return joint
 	end
 	return nil
 end
 
-local function playSwing(character, style)
+local function playSwing(character, style, weaponName)
 	local shoulder = findShoulder(character, "Right")
 	if not shoulder then
 		return
@@ -276,7 +295,12 @@ local function playSwing(character, style)
 	if activeSwings[shoulder] then
 		activeSwings[shoulder]:Disconnect()
 	end
-	local duration = style == "swing" and 0.35 or 0.25
+	local heavy = weaponName == "Battle Axe" or weaponName == "War Hammer"
+	local duration = style == "drink" and 2.4 or heavy and 0.6 or style == "swing" and 0.42 or 0.3
+	local waist = character:FindFirstChild("Waist", true)
+	if waist and not (waist:IsA("Motor6D") or waist:IsA("AnimationConstraint")) then
+		waist = nil
+	end
 	local started = os.clock()
 	local connection
 	connection = RunService.PreSimulation:Connect(function()
@@ -287,22 +311,64 @@ local function playSwing(character, style)
 			if shoulder.Parent then
 				shoulder.Transform = CFrame.identity
 			end
+			if waist and waist.Parent then
+				waist.Transform = CFrame.identity
+			end
 			return
 		end
 		local wave = math.sin(progress * math.pi)
-		local angle
+		local angle, side = 0, 0
 		if style == "swing" then
-			angle = 175 - 145 * progress
+			local windup = heavy and 165 or 135
+			if progress < 0.3 then
+				angle = windup * math.sin(progress / 0.3 * math.pi / 2)
+				side = -25 * progress / 0.3
+			elseif progress < 0.65 then
+				local swing = (progress - 0.3) / 0.35
+				angle = windup + (-35 - windup) * swing
+				side = -25 + 65 * swing
+			else
+				local recover = 1 - (progress - 0.65) / 0.35
+				angle = -35 * recover
+				side = 40 * recover
+			end
 		elseif style == "thrust" then
-			angle = 45 + 55 * wave
+			angle = 115 * wave
 		elseif style == "shoot" then
-			angle = 90 + 20 * wave
+			angle = 95 * wave
+		elseif style == "drink" then
+			angle = 110 * math.sin(math.min(progress / 0.2, 1, (1 - progress) / 0.2) * math.pi / 2)
 		else
-			angle = 100 * wave
+			angle = 120 * wave
 		end
-		shoulder.Transform = CFrame.Angles(math.rad(angle), 0, 0)
+		shoulder.Transform = CFrame.Angles(math.rad(angle), math.rad(side), math.rad(side * 0.4))
+		if waist and waist.Parent and style ~= "drink" then
+			waist.Transform = CFrame.Angles(0, math.rad((heavy and -22 or -12) * wave), 0)
+		end
 	end)
 	activeSwings[shoulder] = connection
+end
+
+local function weaponTrail(tool, duration)
+	local handle = tool and tool:FindFirstChild("Handle")
+	if not handle or not handle:IsA("BasePart") then
+		return
+	end
+	local near = make("Attachment", { Position = Vector3.new(0, 0.3, 0) }, handle)
+	local tip = make("Attachment", { Position = Vector3.new(0, 3, 0) }, handle)
+	local trail = make("Trail", {
+		Attachment0 = near, Attachment1 = tip, Lifetime = 0.12,
+		Color = ColorSequence.new(Color3.fromRGB(255, 225, 160)),
+		Transparency = NumberSequence.new(0.35, 1), FaceCamera = true,
+	}, handle)
+	task.delay(duration, function()
+		if trail.Parent then
+			trail.Enabled = false
+		end
+	end)
+	Debris:AddItem(trail, duration + 0.2)
+	Debris:AddItem(near, duration + 0.2)
+	Debris:AddItem(tip, duration + 0.2)
 end
 
 local nextSwing = 0
@@ -315,7 +381,10 @@ local function attack()
 	local tool = character:FindFirstChildOfClass("Tool")
 	nextSwing = os.clock() + (tool and tool:GetAttribute("Cooldown") or Config.fists.cooldown) + 0.05
 	local style = tool and tool:GetAttribute("Style") or "punch"
-	playSwing(character, style)
+	playSwing(character, style, tool and tool.Name)
+	if tool and style ~= "shoot" then
+		weaponTrail(tool, (tool.Name == "Battle Axe" or tool.Name == "War Hammer") and 0.6 or 0.42)
+	end
 	playEffect(style == "shoot" and "shoot" or style == "punch" and "punch" or "swing")
 	playerAction:FireServer("attack")
 end
@@ -392,6 +461,18 @@ attackButton.Activated:Connect(attack)
 -- Leaving a level loses its progress, so it takes two presses.
 local officeLabel = "L  •  BACK TO OFFICE"
 local officeButton = panel("TextButton", { Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 132), Size = UDim2.fromOffset(170, 20), BackgroundTransparency = 0.35, Text = officeLabel, TextColor3 = white, TextSize = 10, Font = Enum.Font.GothamBold }, hud)
+if UserInputService.TouchEnabled then
+	hotbar.Position = UDim2.new(0.5, 0, 1, -78)
+	hotbar.Size = UDim2.new(1, -16, 0, 48)
+	for slot = 0, Config.MAX_WEAPONS do
+		slotButtons[slot].Size = UDim2.fromOffset(56, 48)
+	end
+	attackButton.Size = UDim2.fromOffset(56, 48)
+	abilityBar.Position = UDim2.new(0.5, 0, 1, -130)
+	inventoryText.Position = UDim2.new(0, 12, 1, -198)
+	officeButton.Size = UDim2.fromOffset(170, 30)
+	audioControls.Position = UDim2.new(1, -10, 0, 174)
+end
 local confirmUntil = 0
 local function leaveLevel()
 	if not officeButton.Visible or card.Visible then
@@ -425,10 +506,12 @@ local keypadKeys = { Enum.KeyCode.KeypadOne, Enum.KeyCode.KeypadTwo, Enum.KeyCod
 UserInputService.InputBegan:Connect(function(input, processed)
 	if reviewingSince then
 		-- The short delay stops a click made while answering from skipping the explanation.
-		if dismissInputs[input.UserInputType] and os.clock() - reviewingSince > 0.5 then
-			reviewingSince = nil
-			card.Visible = false
-			playerAction:FireServer("continue", currentQuestion)
+		local pointer = input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+		local position, size = detailScroll.AbsolutePosition, detailScroll.AbsoluteSize
+		local inDetails = pointer and input.Position.X >= position.X and input.Position.X <= position.X + size.X
+			and input.Position.Y >= position.Y and input.Position.Y <= position.Y + size.Y
+		if dismissInputs[input.UserInputType] and not inDetails then
+			dismissReview()
 		end
 		return
 	end
@@ -630,6 +713,7 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		countdown.Visible = true
 		questionText.Text = data.question
 		detail.Visible = false
+		detailScroll.Visible = false
 		continueButton.Visible = false
 		for index, button in ipairs(choiceButtons) do
 			button.Text = index .. ".  " .. data.choices[index]
@@ -642,6 +726,8 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		setChoices(false)
 		countdown.Visible = false
 		detail.Visible = true
+		detailScroll.Visible = true
+		detailScroll.CanvasPosition = Vector2.zero
 		detail.Text = "Correct answer: " .. data.correctAnswer .. "\nWhy it is right: " .. data.explanation
 		if data.correct then
 			kicker.Text = "CORRECT!"
@@ -665,5 +751,9 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		end)
 	elseif kind == "sound" then
 		playEffect(data)
+	elseif kind == "coffee" then
+		if player.Character then
+			playSwing(player.Character, "drink")
+		end
 	end
 end)

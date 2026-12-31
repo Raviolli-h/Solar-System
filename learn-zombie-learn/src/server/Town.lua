@@ -19,6 +19,7 @@ local THEMES = {
 	science = { ground = rgb(68, 96, 76), wall = rgb(56, 103, 70), accent = rgb(155, 245, 120), houses = { rgb(154, 197, 149), rgb(192, 213, 181), rgb(104, 162, 147) } },
 	coding = { ground = rgb(51, 49, 80), wall = rgb(70, 53, 105), accent = rgb(185, 150, 255), houses = { rgb(111, 93, 150), rgb(142, 126, 181), rgb(82, 99, 145) } },
 }
+local GCSE_THEMES = { gcseMaths = "maths", gcseScience = "science", gcseEnglish = "english" }
 
 local function part(parent, name, size, cframe, color, material)
 	local object = Instance.new("Part")
@@ -73,6 +74,7 @@ local function house(folder, base, length, theme)
 		local face = side * (THICKNESS / 2 + 0.1)
 		decoration(folder, "Door", Vector3.new(3.4, 6, 0.2), base * CFrame.new(0, 3, face), rgb(88, 56, 38), Enum.Material.Wood)
 		decoration(folder, "Knob", Vector3.new(0.35, 0.35, 0.35), base * CFrame.new(1, 3, face + side * 0.2), rgb(240, 200, 80), Enum.Material.Metal)
+		decoration(folder, "Awning", Vector3.new(5, 0.45, 2), base * CFrame.new(0, 6.6, face + side * 0.8), roof, Enum.Material.Fabric)
 		for _, x in ipairs({ -length * 0.3, length * 0.3 }) do
 			local lit = math.random() < 0.55
 			decoration(folder, "Frame", Vector3.new(4.4, 3.9, 0.15), base * CFrame.new(x, 6, face), rgb(245, 245, 240))
@@ -108,7 +110,8 @@ end
 
 -- A plain wall carrying a hint poster on both sides.
 local function posterWall(folder, base, length, topic, number)
-	local accent = THEMES[topic] and THEMES[topic].wall or topic == "fpga" and rgb(36, 92, 62) or rgb(44, 66, 104)
+	local theme = THEMES[GCSE_THEMES[topic] or topic]
+	local accent = theme and theme.wall or topic == "fpga" and rgb(36, 92, 62) or rgb(44, 66, 104)
 	part(folder, "PosterWall", Vector3.new(length, HEIGHT, THICKNESS - 3), base * CFrame.new(0, HEIGHT / 2, 0), accent)
 	local face = (THICKNESS - 3) / 2 + 0.2
 	Posters.hang(folder, topic, number, base * CFrame.new(0, 5.4, -face))
@@ -186,16 +189,23 @@ function Town.build(maze, topic)
 
 	local span = size * CELL
 	local circuit = topic == "fpga"
-	local theme = THEMES[topic]
+	local themeTopic = GCSE_THEMES[topic] or topic
+	local theme = THEMES[themeTopic]
 	part(level, "Ground", Vector3.new(span + 40, 2, span + 40), CFrame.new(span / 2, -1, span / 2), theme and theme.ground or circuit and rgb(22, 66, 46) or rgb(70, 72, 78), circuit and Enum.Material.SmoothPlastic or Enum.Material.Asphalt)
 	for index = 1, size * size do
 		local center = Town.center(size, index, 0.06)
+		if not circuit then
+			for _, side in ipairs({ -1, 1 }) do
+				decoration(level, "Sidewalk", Vector3.new(2.4, 0.1, CELL - 1), CFrame.new(center + Vector3.new(side * 10, 0, 0)),
+					theme and theme.houses[1] or rgb(142, 138, 132), Enum.Material.Concrete)
+			end
+		end
 		for offset = -6, 6, 6 do
 			-- Road paint, or copper traces on the circuit board.
 			decoration(level, "RoadLine", Vector3.new(0.5, 0.1, circuit and 6 or 2.5), CFrame.new(center + Vector3.new(0, 0, offset)), theme and theme.accent or rgb(232, 200, 90), circuit and Enum.Material.Metal or nil)
 		end
 		if theme and index % 4 == 2 then
-			landmark(level, topic, center, index, theme)
+			landmark(level, themeTopic, center, index, theme)
 		end
 		if circuit then
 			for _, x in ipairs({ -7, 7 }) do

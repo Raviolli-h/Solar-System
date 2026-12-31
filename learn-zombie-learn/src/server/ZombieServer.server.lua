@@ -12,11 +12,13 @@ local Zombies = require(script.Parent.Zombies)
 local questions = require(script.Parent.Questions)
 local fpgaQuestions = require(script.Parent.FpgaQuestions)
 local schoolQuestions = require(script.Parent.SchoolQuestions)
+local gcseQuestions = require(script.Parent.GCSEQuestions)
 local Lobby = require(script.Parent.Lobby)
 local banks = {
 	networking = questions, fpga = fpgaQuestions,
 	maths = schoolQuestions.maths, english = schoolQuestions.english, geography = schoolQuestions.geography,
 	science = schoolQuestions.science, coding = schoolQuestions.coding,
+	gcseMaths = gcseQuestions.gcseMaths, gcseScience = gcseQuestions.gcseScience, gcseEnglish = gcseQuestions.gcseEnglish,
 }
 
 local remotes = Instance.new("Folder")
@@ -690,7 +692,11 @@ local function enterLobby()
 		level:Destroy()
 	end
 	local doors, start
-	level, doors, start = Lobby.build()
+	level, doors, start = Lobby.build(function(player)
+		if player == hero and phase == "lobby" then
+			send("coffee")
+		end
+	end)
 	resetInventory()
 	send("resetCooldowns")
 	local placed = nil

@@ -51,6 +51,21 @@ local POSTERS = {
 		{ title = "LOOPS", art = "REPEAT 3 TIMES:\n  MOVE FORWARD", fact = "A loop repeats instructions." },
 		{ title = "STAY SAFE ONLINE", art = "PAUSE → CHECK → ASK\n\nKEEP DETAILS PRIVATE", fact = "Tell a trusted adult about suspicious messages." },
 	},
+	gcseMaths = {
+		{ title = "ALGEBRA", art = "3x + 5 = 20\n3x = 15\nx = 5", fact = "Perform the same operation on both sides." },
+		{ title = "PYTHAGORAS", art = "a² + b² = c²\n\n3² + 4² = 5²", fact = "c is the hypotenuse of a right-angled triangle." },
+		{ title = "GRADIENT", art = "gradient = rise / run\n\ny = mx + c", fact = "In y = mx + c, m is the gradient." },
+	},
+	gcseScience = {
+		{ title = "CELL BIOLOGY", art = "NUCLEUS → DNA\nMITOCHONDRIA → RESPIRATION", fact = "Mitochondria are the main site of aerobic respiration." },
+		{ title = "ELECTRICITY", art = "V = I × R\n\nV: volts   I: amps\nR: ohms", fact = "Potential difference = current × resistance." },
+		{ title = "ATOMIC STRUCTURE", art = "PROTON: +\nNEUTRON: 0\nELECTRON: -", fact = "Atomic number counts protons." },
+	},
+	gcseEnglish = {
+		{ title = "LANGUAGE", art = "METAPHOR: IS\nSIMILE: LIKE / AS", fact = "A metaphor describes one thing as another." },
+		{ title = "ANALYSIS", art = "POINT → EVIDENCE\n      → EXPLAIN", fact = "Support an interpretation with relevant evidence." },
+		{ title = "INFERENCE", art = "TEXT CLUE + REASONING\n      = INFERENCE", fact = "Use details in the text to support a conclusion." },
+	},
 }
 
 local function text(parent, position, size, content, color, font, textSize)
@@ -78,6 +93,7 @@ function Posters.hang(parent, topic, index, cframe)
 		fpga = rgb(110, 255, 150), networking = rgb(100, 200, 255),
 		maths = rgb(255, 185, 90), english = rgb(255, 155, 190),
 		geography = rgb(110, 220, 245), science = rgb(155, 245, 120), coding = rgb(185, 150, 255),
+		gcseMaths = rgb(255, 185, 90), gcseScience = rgb(155, 245, 120), gcseEnglish = rgb(255, 155, 190),
 	}
 	local accent = colors[topic]
 

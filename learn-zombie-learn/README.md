@@ -15,8 +15,9 @@ You start in an office lobby. Walk up to a door to choose your topic:
 - **Our World**: geography, flags, capitals, space, animals and the human body.
 - **Science**: KS2-style plants, magnets, forces, materials, circuits and living things.
 - **Coding**: sequences, logic, basic programming and online safety.
+- **GCSEs Core**: walk through the opening on the right of the office to reach separate GCSE Maths, Science and English doors.
 
-Each topic has its own hint posters and scenery; coding levels have slightly smaller mazes. Press **L** twice to go back to the office. Finishing level 5 also returns you there.
+Each topic has its own hint posters and scenery; coding levels have slightly smaller mazes. Sit on the desk chairs or sofas, and use the coffee machine's prompt to drink a coffee in the lobby. Press **L** twice or tap **Back to office** twice to return. Finishing level 5 also returns you there.
 
 ## Controls
 
@@ -30,6 +31,8 @@ Each topic has its own hint posters and scenery; coding levels have slightly sma
 | Dash (once unlocked) | **R** |
 | Invisibility (once unlocked) | **F** |
 | Teleport (once unlocked) | **T** |
+
+On touch devices, use the on-screen movement and jump controls and the attack, weapon and ability buttons. Tap a quiz answer; long explanations can be scrolled before tapping **Continue**.
 
 ## Audio
 
@@ -70,7 +73,7 @@ Unlike the ghosts, they measure distance along the streets rather than in a stra
 
 ## Editing
 
-Balance and levels are in `src/shared/Config.lua`; questions are in `src/server/Questions.lua`, `src/server/FpgaQuestions.lua` and `src/server/SchoolQuestions.lua`, and posters are in `src/server/Posters.lua`. Rebuild with [Rojo](https://rojo.space/):
+Balance and levels are in `src/shared/Config.lua`; questions are in `src/server/Questions.lua`, `src/server/FpgaQuestions.lua`, `src/server/SchoolQuestions.lua` and `src/server/GCSEQuestions.lua`, and posters are in `src/server/Posters.lua`. Rebuild with [Rojo](https://rojo.space/):
 
 ```sh
 rojo build default.project.json -o LearnZombieLearn.rbxl

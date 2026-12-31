@@ -88,8 +88,9 @@ for index, question in ipairs(fpga) do
 end
 
 local school = require("../src/server/SchoolQuestions")
-for topic, minimum in pairs({ maths = 25, english = 25, geography = 25, science = 25, coding = 18 }) do
-	local bank = school[topic]
+local gcse = require("../src/server/GCSEQuestions")
+for topic, minimum in pairs({ maths = 25, english = 25, geography = 25, science = 25, coding = 18, gcseMaths = 20, gcseScience = 20, gcseEnglish = 20 }) do
+	local bank = school[topic] or gcse[topic]
 	assert(bank and #bank >= minimum, "Missing questions for " .. topic)
 	local topicSeen = {}
 	for index, question in ipairs(bank) do
@@ -105,6 +106,18 @@ for topic, minimum in pairs({ maths = 25, english = 25, geography = 25, science 
 		end
 	end
 end
+
+local function answerFor(bank, prompt)
+	for _, question in ipairs(bank) do
+		if question.question == prompt then
+			return question.choices[question.answer]
+		end
+	end
+	error("Missing question: " .. prompt)
+end
+assert(answerFor(gcse.gcseMaths, "Solve 3x + 5 = 20.") == "x = 5")
+assert(answerFor(gcse.gcseScience, "What is the unit of electric current?") == "Ampere")
+assert(answerFor(gcse.gcseEnglish, "What is a simile?") == "A comparison using like or as")
 
 -- Every wrong choice can be explained.
 local reasons = require("../src/server/Reasons")
