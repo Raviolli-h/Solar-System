@@ -26,6 +26,12 @@ Each topic has hint posters on the maze walls, and the FPGA streets are a circui
 | Invisibility (once unlocked) | **F** |
 | Teleport (once unlocked) | **T** |
 
+## Audio
+
+The office and levels have quiet instrumental music, which is lowered further while a question or explanation is open. Use the **MUSIC** and **SFX** buttons at the top to control them independently; settings last for the current session. Effects accompany attacks, hits, damage, questions, powers, healing and level outcomes.
+
+The music is [Lo-fi Bossa A](https://create.roblox.com/store/asset/9043989807/Lofi-Bossa-A) and [Chill](https://create.roblox.com/store/asset/1837780120/Chill), both from Roblox's Creator Store. Sounds are also Creator Store audio. Audio availability and permissions can change; if a track or effect does not play in a published experience, check its Creator Store listing and the experience's audio permissions.
+
 ## Questions and rewards
 
 Answer with keys **1**, **2** or **3**, or click a choice.

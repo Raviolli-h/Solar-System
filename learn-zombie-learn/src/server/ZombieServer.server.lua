@@ -251,6 +251,9 @@ local function attack()
 		end
 		hurt(target.zombie, definition.damage, root.Position, definition.knockback)
 	end
+	if #targets > 0 then
+		send("sound", "hit")
+	end
 end
 
 local function canUse(power)
@@ -318,6 +321,7 @@ local function useMedkit()
 	medkits = medkits - 1
 	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + Config.MEDKIT_HEAL)
 	sendInventory()
+	send("sound", "heal")
 end
 
 local function shockwave()
@@ -725,6 +729,7 @@ while true do
 	if outcome == "lobby" then
 		topic = nil
 	elseif outcome == "cleared" then
+		send("sound", "clear")
 		local _, _, root = body()
 		if root then
 			root.Anchored = true
@@ -745,6 +750,7 @@ while true do
 			levelNumber = levelNumber + 1
 		end
 	else
+		send("sound", "defeat")
 		Zombies.freeze()
 		local previous = hero and hero.Character
 		status("THE ZOMBIES GOT YOU!", "Your weapons, powers and medkits are gone. Restarting...")

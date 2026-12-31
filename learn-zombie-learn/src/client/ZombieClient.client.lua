@@ -3,6 +3,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("ZombieShared"):WaitForChild("Config"))
@@ -58,6 +60,83 @@ local function label(parent, size, position, color, textSize)
 		TextWrapped = true,
 	}, parent)
 end
+
+local musicTracks = {
+	lobby = "rbxassetid://9043989807",
+	level = "rbxassetid://1837780120",
+}
+local soundDefinitions = {
+	punch = { "rbxassetid://9120696702", 0.22 },
+	swing = { "rbxassetid://7118966662", 0.22 },
+	shoot = { "rbxassetid://9119772752", 0.18 },
+	hit = { "rbxassetid://9119060951", 0.23 },
+	hurt = { "rbxassetid://9119060951", 0.16, 0.8 },
+	question = { "rbxassetid://9118777856", 0.15 },
+	correct = { "rbxassetid://9125644065", 0.2 },
+	wrong = { "rbxassetid://9118777856", 0.18, 0.65 },
+	ability = { "rbxassetid://9119900977", 0.18 },
+	heal = { "rbxassetid://9125644065", 0.15 },
+	clear = { "rbxassetid://89481514209130", 0.2 },
+	defeat = { "rbxassetid://9114130729", 0.12 },
+}
+local music = make("Sound", { Name = "FocusMusic", Looped = true, Volume = 0 }, SoundService)
+local sounds = {}
+for name, definition in pairs(soundDefinitions) do
+	sounds[name] = make("Sound", {
+		Name = "ZombieSFX_" .. name,
+		SoundId = definition[1],
+		Volume = definition[2],
+		PlaybackSpeed = definition[3] or 1,
+	}, SoundService)
+end
+local musicEnabled, effectsEnabled, readingQuestion = true, true, false
+local currentTrack, musicTween = nil, nil
+local function updateMusicVolume()
+	if musicTween then
+		musicTween:Cancel()
+	end
+	local volume = musicEnabled and (readingQuestion and 0.035 or 0.12) or 0
+	musicTween = TweenService:Create(music, TweenInfo.new(0.5), { Volume = volume })
+	musicTween:Play()
+end
+local function playMusic(track)
+	if currentTrack == track then
+		return
+	end
+	currentTrack = track
+	music:Stop()
+	music.Volume = 0
+	music.SoundId = musicTracks[track]
+	music:Play()
+	updateMusicVolume()
+end
+local function playEffect(name)
+	local sound = sounds[name]
+	if effectsEnabled and sound then
+		sound:Stop()
+		sound:Play()
+	end
+end
+
+local audioControls = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(184, 26), BackgroundTransparency = 1 }, gui)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, audioControls)
+local musicButton = panel("TextButton", { LayoutOrder = 1, Size = UDim2.fromOffset(90, 26), BackgroundTransparency = 0.25, Text = "MUSIC: ON", TextColor3 = white, TextSize = 11, Font = Enum.Font.GothamBold }, audioControls)
+local effectsButton = panel("TextButton", { LayoutOrder = 2, Size = UDim2.fromOffset(90, 26), BackgroundTransparency = 0.25, Text = "SFX: ON", TextColor3 = white, TextSize = 11, Font = Enum.Font.GothamBold }, audioControls)
+musicButton.Activated:Connect(function()
+	musicEnabled = not musicEnabled
+	musicButton.Text = musicEnabled and "MUSIC: ON" or "MUSIC: OFF"
+	updateMusicVolume()
+end)
+effectsButton.Activated:Connect(function()
+	effectsEnabled = not effectsEnabled
+	effectsButton.Text = effectsEnabled and "SFX: ON" or "SFX: OFF"
+	if not effectsEnabled then
+		for _, sound in pairs(sounds) do
+			sound:Stop()
+		end
+	end
+end)
+playMusic("lobby")
 
 -- A small see-through readout in the top-right corner keeps the view of the town clear.
 local hud = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(230, 128), BackgroundTransparency = 1 }, gui)
@@ -235,7 +314,9 @@ local function attack()
 	end
 	local tool = character:FindFirstChildOfClass("Tool")
 	nextSwing = os.clock() + (tool and tool:GetAttribute("Cooldown") or Config.fists.cooldown) + 0.05
-	playSwing(character, tool and tool:GetAttribute("Style") or "punch")
+	local style = tool and tool:GetAttribute("Style") or "punch"
+	playSwing(character, style)
+	playEffect(style == "shoot" and "shoot" or style == "punch" and "punch" or "swing")
 	playerAction:FireServer("attack")
 end
 
@@ -248,6 +329,7 @@ local function dash(ability)
 		return
 	end
 	ability.readyAt = os.clock() + Config.cooldowns.dash
+	playEffect("ability")
 	local direction = humanoid.MoveDirection.Magnitude > 0.1 and humanoid.MoveDirection or root.CFrame.LookVector
 	direction = Vector3.new(direction.X, 0, direction.Z).Unit
 	local ends = os.clock() + 0.2
@@ -472,12 +554,18 @@ end)
 
 gameEvent.OnClientEvent:Connect(function(kind, data)
 	if kind == "status" then
+		if data.level then
+			playMusic("level")
+		end
 		title.Text = data.level and string.format("LEVEL %d: %s", data.level, string.upper(data.name)) or data.name
 		message.Text = data.message
 		objective.Text = data.objective
 		zombieCount.Text = data.zombies and ("ZOMBIES: " .. data.zombies) or ""
 		officeButton.Visible = data.level ~= nil
 	elseif kind == "lobby" then
+		readingQuestion = false
+		playMusic("lobby")
+		updateMusicVolume()
 		-- Look from behind the player towards the doors.
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -519,6 +607,9 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		end
 		doubleJumpOwned = table.find(data.powers, "doubleJump") ~= nil
 	elseif kind == "cooldown" or kind == "resetCooldowns" then
+		if kind == "cooldown" then
+			playEffect("ability")
+		end
 		for _, ability in ipairs(abilities) do
 			if kind == "resetCooldowns" then
 				ability.readyAt = 0
@@ -527,6 +618,9 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 			end
 		end
 	elseif kind == "question" then
+		readingQuestion = true
+		updateMusicVolume()
+		playEffect("question")
 		reviewingSince = nil
 		currentQuestion = data.id
 		answered = false
@@ -544,6 +638,7 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		setChoices(true)
 		card.Visible = true
 	elseif kind == "answer" then
+		playEffect(data.correct and "correct" or "wrong")
 		setChoices(false)
 		countdown.Visible = false
 		detail.Visible = true
@@ -560,13 +655,18 @@ gameEvent.OnClientEvent:Connect(function(kind, data)
 		continueButton.Visible = true
 		reviewingSince = os.clock()
 	elseif kind == "questionEnd" then
+		readingQuestion = false
+		updateMusicVolume()
 		reviewingSince = nil
 		currentQuestion = nil
 		card.Visible = false
 	elseif kind == "hurt" then
+		playEffect("hurt")
 		flash.BackgroundTransparency = 0.65
 		task.delay(0.15, function()
 			flash.BackgroundTransparency = 1
 		end)
+	elseif kind == "sound" then
+		playEffect(data)
 	end
 end)
