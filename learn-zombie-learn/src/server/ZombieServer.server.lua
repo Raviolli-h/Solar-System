@@ -392,8 +392,7 @@ local function grant(kind)
 		end
 		giveTools()
 		equip(reward.name)
-		local swapped = oldest and (" It replaced your " .. oldest .. ".") or ""
-		return reward.name .. " is in your hand!" .. swapped .. " Press Q or click to attack."
+		return "Weapon: " .. reward.name
 	elseif rewardKind == "power" then
 		local previous = Config.addLimited(powers, reward.id, Config.MAX_POWERS)
 		if previous == "invisibility" then
